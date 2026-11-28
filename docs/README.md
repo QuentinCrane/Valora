@@ -6,8 +6,9 @@
 
 - [用户使用教程](guides/USER_GUIDE.md)
 - [技术与构建指南](guides/TECHNICAL_GUIDE.md)
-- [Flutter Release APK 编译流程与问题记录](guides/BUILD_PROCESS.md)
+- [Flutter 构建流程与问题记录](guides/BUILD_PROCESS.md)
 - [开源发布检查清单](guides/OPEN_SOURCE_RELEASE.md)
+- [Flutter 动效实现与验证](engineering/FLUTTER_MOTION_VALIDATION.md)
 - [第三方开源声明](../THIRD_PARTY_NOTICES.md)
 - [v0.80 GitHub Release 文案](v80_github_release_notes.md)
 - [B25 无障碍与窗口自适应验证](product/VALORA_B25无障碍与窗口自适应验证.md)
@@ -20,14 +21,13 @@
 
 - `guides/`：面向使用、开发和构建的常用指南。
 - `product/`：产品规格、迁移说明、参考实现和设计背景资料。
-- `stickers/`：贴纸封面、抠图、边缘优化等图片处理相关笔记。
+- `engineering/`：工程方案、动效验证与实验记录。
 - `assets/`：文档中使用的图片资源。
-- `../THIRD_PARTY_NOTICES.md`：仓库根目录的第三方依赖与开源组件声明，包含必要版权声明和许可文本。
 - `assets/screenshots/`：README 和发布页可引用的脱敏截图目录。
 
-版本变更以根目录的 `CHANGELOG.md` 和 GitHub Releases 为准。详细的迭代过程报告不再占用默认分支的文档树，仍可通过 Git 历史追溯。
+当前源码版本由 [pubspec.yaml](../pubspec.yaml) 声明。版本变化见 [CHANGELOG.md](../CHANGELOG.md)，B 系列报告记录各阶段的验收结果。
 
-`v80_github_release_notes.md` 是 `0.80.0` 的历史发布文案；当前源码版本以根目录 `pubspec.yaml`、Android `versionCode/versionName` 和 README 的 `0.80.2+82` 为准。B00–B27 验收报告保留历史执行证据，不替代当前实现文档。
+贴纸编辑和主体分割的使用方法见[使用教程](guides/USER_GUIDE.md#贴纸与主体分割)，早期贴纸笔记可在 Git 历史中查阅。
 
 ## 开源维护建议
 

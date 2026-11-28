@@ -6,17 +6,17 @@
 
 - Flutter / Dart：主要 UI、状态组织和业务逻辑。
 - Android 原生 Java：SQLite、桌面小组件、通知/提醒、文件分享、MethodChannel、媒体处理。
-- Android Gradle Plugin：`8.7.0`
-- Gradle Wrapper：`8.14`
+- Android Gradle Plugin 版本见 [settings.gradle](../../android/settings.gradle)。
+- Gradle Wrapper 版本见 [gradle-wrapper.properties](../../android/gradle/wrapper/gradle-wrapper.properties)。
 - AndroidX：Core、Activity 等基础能力。
 - Google ML Kit：条码扫描、文字识别、中文文字识别、主体分割。
-- 贴纸主体分割：Google ML Kit Subject Segmentation；`android/app/src/main/assets/models/` 仅保留未来离线 TFLite 模型的预留位置，当前没有随 APK 发布的本地 TFLite 模型。
+- 贴纸主体分割使用 ML Kit，模型不可用时使用离线轮廓。操作方法见[使用教程](USER_GUIDE.md#贴纸与主体分割)。
 
 当前仓库重点面向 Android APK 构建。README 中提到的多端方向是产品扩展方向；本仓库目前已提交的是 Android 构建壳和 Android 原生能力。
 
 ## 项目信息
 
-- 当前版本：`0.80.2+82`
+- 当前版本见 [pubspec.yaml](../../pubspec.yaml)。
 - Flutter 包名：`valora_assets`
 - Android applicationId：`com.valora.assets`
 - Android 最低版本：`minSdk 24`
@@ -144,7 +144,7 @@ Release 不再使用 debug 签名兜底。正式构建必须提供未提交的 `
 ├── docs/
 │   ├── guides/                           # 使用、开发和构建指南
 │   ├── product/                          # 产品规格、迁移说明和参考资料
-│   ├── stickers/                         # 贴纸封面和抠图相关笔记
+│   ├── engineering/                     # 工程方案与动效验证
 │   └── assets/                           # 文档图片资源与脱敏截图
 ├── pubspec.yaml                          # Flutter 项目配置
 └── build_windows.bat / build_android.sh  # 本地构建脚本
