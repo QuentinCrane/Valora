@@ -245,18 +245,29 @@ Future<void> _scrollHomeModes(WidgetTester tester) async {
     'HomeViewMode.list',
     'HomeViewMode.sticker',
   ]) {
-    final filter = find.byTooltip(tr('home.filterTitle')).first;
-    if (filter.evaluate().isEmpty) continue;
-    await tester.tap(filter);
+    final scrollable = find
+        .descendant(
+          of: find.byKey(const PageStorageKey<String>('valora.home')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final position = tester.state<ScrollableState>(scrollable).position;
+    position.jumpTo(position.minScrollExtent);
     await _pumpStable(tester);
-    final choice = find.text(tr(mode));
-    if (choice.evaluate().isNotEmpty) await tester.tap(choice.last);
-    final done = find.text(tr('common.done'));
-    if (done.evaluate().isNotEmpty) await tester.tap(done.last);
-    await _pumpStable(tester);
+    final sort = find.byTooltip(tr('home.sortAndDisplayStyle'));
+    await tester.ensureVisible(sort);
+    await tester.tap(sort);
+    await _pumpStable(tester, frames: 8);
+    final choice = find.widgetWithText(ChoiceChip, tr(mode));
+    await tester.ensureVisible(choice);
+    await tester.tap(choice);
+    await tester.pump();
+    expect(tester.widget<ChoiceChip>(choice).selected, isTrue);
+    final done = find.widgetWithText(FilledButton, tr('common.done'));
+    await tester.ensureVisible(done);
+    await tester.tap(done);
+    await _pumpStable(tester, frames: 8);
     for (var index = 0; index < 6; index++) {
-      final scrollable = find.byType(Scrollable).first;
-      if (scrollable.evaluate().isEmpty) break;
       await tester.fling(
         scrollable,
         const Offset(0, -480),
@@ -265,6 +276,8 @@ Future<void> _scrollHomeModes(WidgetTester tester) async {
       );
       await tester.pump(const Duration(milliseconds: 80));
     }
+    position.jumpTo(position.minScrollExtent);
+    await _pumpStable(tester);
   }
 }
 

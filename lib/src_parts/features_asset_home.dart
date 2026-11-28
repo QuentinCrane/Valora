@@ -196,7 +196,7 @@ class ResponsiveAssetGrid extends StatelessWidget {
       final scale =
           math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
       final columns = _columnCount(constraints.crossAxisExtent / scale);
-      final cardHeight = (columns >= 3 ? 168.0 : 176.0) + 80 * (scale - 1);
+      final cardHeight = (columns >= 3 ? 180.0 : 188.0) + 80 * (scale - 1);
       return SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         sliver: SliverGrid(
@@ -1122,16 +1122,15 @@ class StatusAndViewRow extends StatelessWidget {
         ),
       ),
       ValoraMotionTrigger(
-          builder: (sourceContext) => HeaderIcon(
-              icon: Icons.sort_rounded,
-              size: 40,
-              onTap: () => showSortSheet(sourceContext))),
-      const SizedBox(width: 6),
-      ValoraMotionTrigger(
-          builder: (sourceContext) => HeaderIcon(
-              icon: Icons.more_horiz_rounded,
-              size: 40,
-              onTap: () => showFilterSheet(sourceContext))),
+        builder: (sourceContext) => Tooltip(
+          message: tr('home.sortAndDisplayStyle'),
+          child: HeaderIcon(
+            icon: Icons.sort_rounded,
+            size: kValoraMinimumTouchTarget,
+            onTap: () => showSortSheet(sourceContext),
+          ),
+        ),
+      ),
     ]);
   }
 }

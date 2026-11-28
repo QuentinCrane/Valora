@@ -76,6 +76,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('当前资产总价值'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byType(DetailCell).last).dy,
+      greaterThanOrEqualTo(
+          tester.getBottomLeft(find.byType(DetailCell).first).dy),
+    );
     addTearDown(tester.view.reset);
   });
 

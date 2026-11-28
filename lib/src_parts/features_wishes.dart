@@ -83,15 +83,16 @@ class _ComposePageState extends State<ComposePage> {
   Widget _buildComposeCancelGlass(
       Widget cancelContent, EdgeInsets safe, bool dark) {
     final spring = _cancelPressed ? 1.0 : 0.0;
-    final w = 92.0 * (1.0 + .045 * spring);
-    final h = 44.0 * (1.0 + .045 * spring);
+    final w = kValoraMinimumTouchTarget * (1.0 + .045 * spring);
+    final h = w;
     return ValoraPositionedGlass(
       width: w,
       height: h,
       position: lge.LiquidGlassAlignPosition(
         alignment: Alignment.topLeft,
         margin: EdgeInsets.only(
-            left: 12 - (w - 92.0) / 2, top: safe.top + 10 - (h - 44.0) / 2),
+            left: 12 - (w - kValoraMinimumTouchTarget) / 2,
+            top: safe.top + 10 - (h - kValoraMinimumTouchTarget) / 2),
       ),
       style: lge.LiquidGlassStyle(
         shape: const lge.LiquidGlassShape.roundedRectangle(cornerRadius: 999),
@@ -549,14 +550,18 @@ class _ComposePageState extends State<ComposePage> {
     );
 
     final useLiquidGlass = valoraUseSceneLiquidGlass(context);
-    final cancelContent = ValoraGlassSaveContent(
-      label: tr('common.cancel'),
-      icon: Icons.close_rounded,
-      onPressed: () {
-        lightHaptic();
-        Navigator.pop(context);
-      },
-      onPressChanged: (v) => setState(() => _cancelPressed = v),
+    final cancelContent = Tooltip(
+      message: tr('common.cancel'),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onHighlightChanged: (pressed) =>
+            setState(() => _cancelPressed = pressed),
+        onTap: () {
+          lightHaptic();
+          Navigator.pop(context);
+        },
+        child: const Icon(Icons.close_rounded),
+      ),
     );
     final saveContent = TutorialTargetAnchor(
       id: 'compose.save',
@@ -580,10 +585,10 @@ class _ComposePageState extends State<ComposePage> {
           Positioned(
             left: 12,
             top: safe.top + 10,
-            width: 92,
-            height: 44,
+            width: kValoraMinimumTouchTarget,
+            height: kValoraMinimumTouchTarget,
             child: ValoraLiquidGlassSurface(
-              height: 44,
+              height: kValoraMinimumTouchTarget,
               radius: 999,
               tintOpacity: .16,
               blurSigma: .52,
