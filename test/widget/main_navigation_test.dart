@@ -49,6 +49,15 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
+    for (final width in [390.0, 1000.0]) {
+      tester.view.physicalSize = Size(width, 820);
+      await tester.pumpAndSettle();
+      final controller =
+          tester.widget<PageView>(find.byType(PageView)).controller!;
+      expect(controller.page, 1, reason: 'Wish tab at width $width');
+      expect(find.widgetWithText(FilledButton, tr('wish.add')).hitTestable(),
+          findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
   });
 }

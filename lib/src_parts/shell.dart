@@ -17,6 +17,8 @@ class _ShellPageState extends State<ShellPage> {
   _OnboardingOverlayRequest? _onboardingRequest;
   int _onboardingIndex = 0;
   Timer? _onboardingRetryTimer;
+  // Reparent the same viewport when switching between dock and rail.
+  final _pageViewKey = GlobalKey();
   late final PageController _pageController;
   @override
   void initState() {
@@ -482,6 +484,7 @@ class _ShellPageState extends State<ShellPage> {
         SafeArea(
           bottom: false,
           child: PageView(
+            key: _pageViewKey,
             controller: _pageController,
             clipBehavior: Clip.hardEdge,
             pageSnapping: true,
