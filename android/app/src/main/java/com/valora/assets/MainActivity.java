@@ -57,6 +57,7 @@ import com.google.mlkit.vision.text.Text;
 
 import com.google.mlkit.vision.common.InputImage;
 
+import com.google.mlkit.vision.segmentation.subject.Subject;
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation;
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter;
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions;
@@ -1530,7 +1531,7 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
             return persisted;
         }
         try {
-            List<StickerCandidate> candidates = generateStickerCandidatesBlocking(source, config);
+            List<StickerCandidate> candidates = generateStickerCandidatesBlocking(source, config, detailed);
             if (candidates == null || candidates.isEmpty()) {
                 Bitmap fallback = createEdgeAwareStickerCutout(source);
                 String path = saveStickerPng(fallback, "cutout_");
@@ -1550,7 +1551,6 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
                 if (fallback != source) fallback.recycle();
                 return path;
             }
-            Collections.sort(candidates, (a, b) -> Double.compare(b.score, a.score));
             String best = candidates.get(0).uri;
             return detailed ? buildStickerJson(best, candidates) : best;
         } finally {
@@ -1559,22 +1559,27 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
     }
 
     private List<StickerCandidate> generateStickerCandidatesBlocking(
-            Bitmap source, StickerEngineConfig config) throws Exception {
+            Bitmap source, StickerEngineConfig config, boolean detailed) throws Exception {
         final List<StickerCandidate> candidates = new ArrayList<>();
         try {
             // 預留本機 TFLite 模型入口；若未來模型檔案存在，可在這裡接入。
             candidates.addAll(generateOptionalLocalModelCandidates(source, config));
         } catch (Exception ignored) {}
 
+        List<Subject> subjects = Collections.emptyList();
         SubjectSegmenter segmenter = null;
         try {
-            SubjectSegmenterOptions options = new SubjectSegmenterOptions.Builder()
+            SubjectSegmenterOptions.Builder options = new SubjectSegmenterOptions.Builder()
                     .enableForegroundBitmap()
-                    .enableForegroundConfidenceMask()
-                    .build();
-            segmenter = SubjectSegmentation.getClient(options);
+                    .enableForegroundConfidenceMask();
+            if (detailed && config.maxCandidates > 2) {
+                options.enableMultipleSubjects(new SubjectSegmenterOptions.SubjectResultOptions.Builder()
+                        .enableSubjectBitmap().build());
+            }
+            segmenter = SubjectSegmentation.getClient(options.build());
             final SubjectSegmenter currentSegmenter = segmenter;
             final InputImage image = InputImage.fromBitmap(source, 0);
+            final AtomicReference<List<Subject>> detectedSubjects = new AtomicReference<>(Collections.emptyList());
             final AtomicReference<Bitmap> foreground = new AtomicReference<>();
             final AtomicReference<FloatBuffer> confidenceMask = new AtomicReference<>();
             final AtomicReference<Exception> segmentationError = new AtomicReference<>();
@@ -1585,6 +1590,7 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
                         setSubjectSegmentationStatus(SEGMENTATION_STATUS_READY, "ready");
                         currentSegmenter.process(image)
                                 .addOnSuccessListener(segmentation -> {
+                                    detectedSubjects.set(segmentation.getSubjects());
                                     foreground.set(segmentation.getForegroundBitmap());
                                     confidenceMask.set(segmentation.getForegroundConfidenceMask());
                                     completion.countDown();
@@ -1605,6 +1611,7 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
                 setSubjectSegmentationStatus(SEGMENTATION_STATUS_UNAVAILABLE,
                         segmentationError.get().getClass().getSimpleName());
             } else {
+                subjects = detectedSubjects.get();
                 candidates.addAll(generateMlKitCandidates(
                         source, foreground.get(), confidenceMask.get(), config));
             }
@@ -1624,7 +1631,29 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
             candidates.add(generateHeuristicCandidate(source,
                     getString(R.string.sticker_label_extra_fallback), "Heuristic"));
         }
-        return deduplicateStickerCandidates(candidates, config.maxCandidates);
+        List<Subject> individual = new ArrayList<>();
+        if (subjects != null && subjects.size() > 1) {
+            for (Subject subject : subjects) {
+                if (subject.getBitmap() != null) individual.add(subject);
+            }
+            individual.sort((a, b) -> Long.compare((long) b.getWidth() * b.getHeight(),
+                    (long) a.getWidth() * a.getHeight()));
+        }
+        int count = Math.min(individual.size(), config.maxCandidates - 1);
+        List<StickerCandidate> result = deduplicateStickerCandidates(candidates,
+                detailed ? config.maxCandidates - count : 1);
+        for (int i = 0; i < count; i++) {
+            Bitmap bitmap = individual.get(i).getBitmap();
+            StickerCandidate candidate = new StickerCandidate();
+            candidate.uri = saveStickerPng(bitmap, "cutout_");
+            candidate.label = getString(R.string.sticker_label_subject, i + 1);
+            candidate.engine = "ML Kit";
+            candidate.score = Double.NaN;
+            candidate.width = bitmap.getWidth();
+            candidate.height = bitmap.getHeight();
+            result.add(Math.min(i + 1, result.size()), candidate);
+        }
+        return result;
     }
 
     private List<StickerCandidate> generateOptionalLocalModelCandidates(Bitmap source, StickerEngineConfig config) {
@@ -1644,17 +1673,17 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
                 getString(R.string.sticker_label_strong),
                 getString(R.string.sticker_label_fine)
         };
-        if (confidenceMask != null && confidenceMask.capacity() >= w * h) {
+        if (confidenceMask != null && confidenceMask.limit() >= w * h) {
             float[] maskValues = new float[w * h];
             confidenceMask.rewind();
             confidenceMask.get(maskValues);
             for (int i = 0; i < thresholds.length; i++) {
                 boolean[] mask = new boolean[w * h];
                 for (int p = 0; p < mask.length; p++) mask[p] = maskValues[p] >= thresholds[i];
-                StickerCandidate candidate = buildMaskStickerCandidate(source, srcPixels, mask, labels[i], "MLKit " + thresholds[i]);
+                StickerCandidate candidate = buildMaskStickerCandidate(source, srcPixels, mask, labels[Math.round(i * (labels.length - 1f) / (thresholds.length - 1))], "MLKit " + thresholds[i]);
                 if (candidate != null) out.add(candidate);
             }
-            return out;
+            if (!out.isEmpty()) return out;
         }
         if (foregroundBitmap != null) {
             Bitmap scaledFg = foregroundBitmap;
@@ -1735,6 +1764,8 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
 
     private List<StickerCandidate> deduplicateStickerCandidates(List<StickerCandidate> candidates, int maxCandidates) {
         List<StickerCandidate> out = new ArrayList<>();
+        candidates.removeAll(Collections.singleton(null));
+        candidates.sort((a, b) -> Double.compare(b.score, a.score));
         for (StickerCandidate item : candidates) {
             if (item == null || item.uri == null || item.uri.trim().isEmpty()) continue;
             boolean duplicate = false;
@@ -1744,10 +1775,13 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
                     break;
                 }
             }
-            if (!duplicate) out.add(item);
+            if (!duplicate && out.size() < maxCandidates) {
+                out.add(item);
+            } else {
+                // These temporary candidates were never exposed to the picker.
+                new File(Uri.parse(item.uri).getPath()).delete();
+            }
         }
-        Collections.sort(out, (a, b) -> Double.compare(b.score, a.score));
-        if (out.size() > maxCandidates) return new ArrayList<>(out.subList(0, maxCandidates));
         return out;
     }
 
@@ -1764,7 +1798,7 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
             sb.append("{\"uri\":\"").append(escape(c.uri)).append("\",")
                     .append("\"label\":\"").append(escape(c.label)).append("\",")
                     .append("\"engine\":\"").append(escape(c.engine)).append("\",")
-                    .append("\"score\":").append(String.format(java.util.Locale.US, "%.4f", c.score)).append(',')
+                    .append("\"score\":").append(Double.isNaN(c.score) ? "null" : String.format(java.util.Locale.US, "%.4f", c.score)).append(',')
                     .append("\"width\":").append(c.width).append(',')
                     .append("\"height\":").append(c.height)
                     .append('}');
@@ -1776,11 +1810,15 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
     private String saveStickerPng(Bitmap cutout, String prefix) throws Exception {
         File dir = new File(getFilesDir(), "valora_media");
         if (!dir.exists()) dir.mkdirs();
-        File file = new File(dir, prefix + System.currentTimeMillis() + ".png");
-        FileOutputStream out = new FileOutputStream(file);
-        cutout.compress(Bitmap.CompressFormat.PNG, 100, out);
-        out.flush();
-        out.close();
+        File file = File.createTempFile(prefix, ".png", dir);
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            if (!cutout.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                throw new IOException("Unable to encode sticker");
+            }
+        } catch (IOException error) {
+            file.delete();
+            throw error;
+        }
         return "file://" + file.getAbsolutePath();
     }
 
@@ -1845,7 +1883,7 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
         source.getPixels(srcPixels, 0, w, 0, 0, w, h);
         boolean[] foreground = new boolean[w * h];
 
-        if (confidenceMask != null && confidenceMask.capacity() >= w * h) {
+        if (confidenceMask != null && confidenceMask.limit() >= w * h) {
             confidenceMask.rewind();
             for (int i = 0; i < foreground.length; i++) {
                 float v = confidenceMask.get();
@@ -2287,7 +2325,7 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
         right = Math.min(w - 1, right + padding);
         bottom = Math.min(h - 1, bottom + padding);
         Bitmap cropped = Bitmap.createBitmap(src, left, top, right - left + 1, bottom - top + 1);
-        src.recycle();
+        if (cropped != src) src.recycle();
         return cropped;
     }
 
@@ -2333,8 +2371,8 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
             recognizer = TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
             Text text = Tasks.await(recognizer.process(image), 4, TimeUnit.MINUTES);
             String fullText = text == null ? "" : text.getText();
-            String price = guessReceiptPrice(fullText);
-            String date = guessReceiptDate(fullText);
+            String price = ReceiptFields.price(fullText);
+            String date = ReceiptFields.date(fullText);
             String title = guessReceiptTitle(fullText);
             return "{"
                     + "\"found\":" + (!fullText.trim().isEmpty()) + ","
@@ -2346,38 +2384,6 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
         } finally {
             if (recognizer != null) recognizer.close();
         }
-    }
-
-    private String guessReceiptPrice(String text) {
-        if (text == null) return "";
-        Pattern p = Pattern.compile("(?i)(合计|总计|实付|应付|金额|TOTAL|AMOUNT)[^0-9]{0,12}([0-9]+(?:\\.[0-9]{1,2})?)");
-        Matcher m = p.matcher(text);
-        String best = "";
-        while (m.find()) best = m.group(2);
-        if (!best.isEmpty()) return best;
-        Pattern number = Pattern.compile("([0-9]+(?:\\.[0-9]{1,2})?)");
-        Matcher n = number.matcher(text);
-        double max = -1;
-        while (n.find()) {
-            try {
-                double v = Double.parseDouble(n.group(1));
-                if (v > max && v < 10000000) max = v;
-            } catch (Exception ignored) {}
-        }
-        return max > 0 ? String.format(java.util.Locale.US, "%.2f", max) : "";
-    }
-
-    private String guessReceiptDate(String text) {
-        if (text == null) return "";
-        Pattern p = Pattern.compile("(20[0-9]{2})[年\\-/\\.](0?[1-9]|1[0-2])[月\\-/\\.](0?[1-9]|[12][0-9]|3[01])");
-        Matcher m = p.matcher(text);
-        if (m.find()) {
-            int y = Integer.parseInt(m.group(1));
-            int mo = Integer.parseInt(m.group(2));
-            int d = Integer.parseInt(m.group(3));
-            return String.format(java.util.Locale.US, "%04d-%02d-%02d", y, mo, d);
-        }
-        return "";
     }
 
     private String guessReceiptTitle(String text) {

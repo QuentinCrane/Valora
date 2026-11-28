@@ -58,6 +58,7 @@
     <string name="archive_restore_read_failed">无法读取 ZIP 文件</string>
     <string name="archive_restore_no_json">ZIP 中找不到可还原的 JSON。已兼容 backup/valora_backup.json、backup/zhipu_backup.json 和常见 *_backup.json 命名，请确认选择的是值谱 / Valora 导出的完整资料包</string>
     <string name="archive_restore_read_ok">已读取完整资料包</string>
+    <string name="sticker_label_subject">物体 %1$d</string>
     <string name="sticker_label_fallback">备用</string>
     <string name="sticker_label_extra_fallback">补充备用</string>
     <string name="sticker_label_conservative">保守</string>

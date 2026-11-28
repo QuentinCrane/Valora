@@ -58,6 +58,7 @@
     <string name="archive_restore_read_failed">Unable to read ZIP file</string>
     <string name="archive_restore_no_json">No restorable JSON was found in this ZIP. Supported names include backup/valora_backup.json, backup/zhipu_backup.json, and common *_backup.json files. Please choose a complete backup exported by Valora</string>
     <string name="archive_restore_read_ok">Complete backup loaded</string>
+    <string name="sticker_label_subject">Subject %1$d</string>
     <string name="sticker_label_fallback">Fallback</string>
     <string name="sticker_label_extra_fallback">Extra fallback</string>
     <string name="sticker_label_conservative">Conservative</string>
