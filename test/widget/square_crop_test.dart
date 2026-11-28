@@ -1,8 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valora_assets/main.dart';
 
 void main() {
+  testWidgets(
+      'the system photo picker can remain open longer than a bridge call',
+      (tester) async {
+    final selection = Completer<String>();
+    const channel = MethodChannel('valora/native');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) => selection.future);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final pending = NativeBridge.pickImageResult();
+    await tester.pump(const Duration(minutes: 2));
+    selection.complete('file:///photo.png');
+    expect((await pending).value, 'file:///photo.png');
+  });
+
   test('four corners stay anchored and square on panoramic images', () {
     const size = Size(1000, 100);
     const start = Rect.fromLTWH(.45, 0, .10, 1);

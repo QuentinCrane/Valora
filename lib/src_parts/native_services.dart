@@ -9,11 +9,12 @@ class NativeBridge {
     String method, {
     Map<String, dynamic>? args,
     bool nullMeansCancellation = false,
-    Duration timeout = _callTimeout,
+    Duration? timeout = _callTimeout,
   }) async {
     Object? raw;
     try {
-      raw = await _channel.invokeMethod<Object?>(method, args).timeout(timeout);
+      final pending = _channel.invokeMethod<Object?>(method, args);
+      raw = await (timeout == null ? pending : pending.timeout(timeout));
     } on PlatformException catch (error) {
       return NativeBridgeResult.failure(NativeBridgeError(
         NativeBridgeErrorCodeX.fromWire(error.code),
@@ -107,8 +108,11 @@ class NativeBridge {
     }
   }
 
+  // Android resolves media requests when the user leaves the system picker.
+  // Inference has its own native timeout after a photo is selected.
   static Future<NativeBridgeResult<String>> pickImageResult() =>
-      _callResult<String>('pickImage', nullMeansCancellation: true);
+      _callResult<String>('pickImage',
+          nullMeansCancellation: true, timeout: null);
 
   static Future<String?> pickImage() async => (await pickImageResult()).value;
 
@@ -120,28 +124,28 @@ class NativeBridge {
 
   static Future<NativeBridgeResult<String>> capturePhotoResult() =>
       _callResult<String>('capturePhoto',
-          nullMeansCancellation: true, timeout: _backgroundCallTimeout);
+          nullMeansCancellation: true, timeout: null);
 
   static Future<String?> capturePhoto() async =>
       (await capturePhotoResult()).value;
 
   static Future<NativeBridgeResult<String>> scanBarcodeFromImageResult() =>
       _callResult<String>('scanBarcodeFromImage',
-          nullMeansCancellation: true, timeout: _backgroundCallTimeout);
+          nullMeansCancellation: true, timeout: null);
 
   static Future<String?> scanBarcodeFromImage() async =>
       (await scanBarcodeFromImageResult()).value;
 
   static Future<NativeBridgeResult<String>> recognizeReceiptFromImageResult() =>
       _callResult<String>('recognizeReceiptFromImage',
-          nullMeansCancellation: true, timeout: _backgroundCallTimeout);
+          nullMeansCancellation: true, timeout: null);
 
   static Future<String?> recognizeReceiptFromImage() async =>
       (await recognizeReceiptFromImageResult()).value;
 
   static Future<NativeBridgeResult<String>> cutoutImageFromPickerResult() =>
       _callResult<String>('cutoutImageFromPicker',
-          nullMeansCancellation: true, timeout: _backgroundCallTimeout);
+          nullMeansCancellation: true, timeout: null);
 
   static Future<String?> cutoutImageFromPicker() async =>
       (await cutoutImageFromPickerResult()).value;
@@ -149,7 +153,7 @@ class NativeBridge {
   static Future<NativeBridgeResult<Map<String, dynamic>>>
       cutoutImageFromPickerDetailedResult() async {
     final result = await _callResult<String>('cutoutImageFromPickerDetailed',
-        nullMeansCancellation: true, timeout: _backgroundCallTimeout);
+        nullMeansCancellation: true, timeout: null);
     return _decodeJsonMapResult(result);
   }
 
