@@ -868,6 +868,8 @@ lge.LiquidGlassStyle valoraFloatingGlass(BuildContext context,
     refractionWidth: 12 + 2 * press,
     magnification: 1 + .012 * press,
     specular: _glassRim,
+    shadow: const lge.LiquidGlassShadow(
+        blur: 8, opacity: .19, offset: Offset(0, 3)),
     dispersion: .12,
     saturation: 1.08,
     blur: liquidGlassBlurSigma(context),
