@@ -1456,7 +1456,18 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
                 .getString(SEGMENTATION_STATUS, SEGMENTATION_STATUS_UNAVAILABLE);
     }
 
+    private boolean usesX86EmulatorGpu() {
+        // MediaPipe's GL worker can segfault on this emulator backend in both
+        // x86 and translated ARM apps. The failure never reaches Java.
+        return ("ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE))
+                && Build.SUPPORTED_ABIS.length > 0 && Build.SUPPORTED_ABIS[0].startsWith("x86");
+    }
+
     private void ensureSubjectSegmentationInitialization() {
+        if (usesX86EmulatorGpu()) {
+            setSubjectSegmentationStatus(SEGMENTATION_STATUS_UNAVAILABLE, "x86_emulator_gpu");
+            return;
+        }
         SharedPreferences prefs = getSharedPreferences(SEGMENTATION_PREFS_NAME, Context.MODE_PRIVATE);
         if (segmentationInitInFlight) return;
         if (SEGMENTATION_STATUS_READY.equals(prefs.getString(SEGMENTATION_STATUS, ""))) return;
@@ -1561,6 +1572,13 @@ public class MainActivity extends FlutterActivity implements ActivityResultRegis
     private List<StickerCandidate> generateStickerCandidatesBlocking(
             Bitmap source, StickerEngineConfig config, boolean detailed) throws Exception {
         final List<StickerCandidate> candidates = new ArrayList<>();
+        if (usesX86EmulatorGpu()) {
+            setSubjectSegmentationStatus(SEGMENTATION_STATUS_UNAVAILABLE, "x86_emulator_gpu");
+            StickerCandidate local = generateHeuristicCandidate(source,
+                    getString(R.string.sticker_label_fallback), "Heuristic");
+            if (local != null) candidates.add(local);
+            return candidates;
+        }
         try {
             // 預留本機 TFLite 模型入口；若未來模型檔案存在，可在這裡接入。
             candidates.addAll(generateOptionalLocalModelCandidates(source, config));
