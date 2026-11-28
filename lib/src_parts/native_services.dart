@@ -856,6 +856,95 @@ String filePathFromUriText(String uri) {
   return uri;
 }
 
+Future<bool> _importReceipt(
+  BuildContext context, {
+  required TextEditingController name,
+  required TextEditingController price,
+  required TextEditingController date,
+  required TextEditingController note,
+  required TextEditingController tags,
+  required bool suggestToday,
+}) async {
+  mediumHaptic();
+  final result = await NativeBridge.recognizeReceiptFromImageResult();
+  if (!context.mounted || showNativeBridgeFailure(context, result))
+    return false;
+  final data = nativeJsonMap(result.value);
+  if (data['found'] != true) {
+    showNativeSnack(context, tr('editor.ocrNoText'));
+    return false;
+  }
+  final values = <TextEditingController, String>{
+    name: (data['nameCandidate'] ?? '').toString().take(24),
+    price: (data['priceCandidate'] ?? '').toString(),
+    date: (data['dateCandidate'] ?? '').toString(),
+    note: (data['fullText'] ?? '').toString().take(500),
+  }..removeWhere((_, value) => value.trim().isEmpty);
+  final labels = {
+    name: tr('editor.assetName'),
+    price: tr('editor.buyPrice'),
+    date: tr('editor.purchaseDate'),
+    note: tr('editor.ocrLabel')
+  };
+  final selected = values.keys
+      .where((field) =>
+          field == note ||
+          field.text.trim().isEmpty ||
+          (field == date &&
+              suggestToday &&
+              field.text == dateText(DateTime.now())))
+      .toSet();
+  final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setLocal) => AlertDialog(
+                title: Text(tr('compose.receiptOcr')),
+                scrollable: true,
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (final entry in values.entries)
+                    CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(labels[entry.key]!),
+                        subtitle: Text(
+                            entry.key == note ||
+                                    entry.key.text.isEmpty ||
+                                    entry.key.text == entry.value
+                                ? entry.value
+                                : '${entry.key.text} → ${entry.value}',
+                            maxLines: entry.key == note ? 4 : null,
+                            overflow: TextOverflow.ellipsis),
+                        value: selected.contains(entry.key),
+                        onChanged: (checked) => setLocal(() {
+                              if (checked == true) {
+                                selected.add(entry.key);
+                              } else {
+                                selected.remove(entry.key);
+                              }
+                            })),
+                ]),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: Text(tr('common.cancel'))),
+                  FilledButton(
+                      onPressed: selected.isEmpty
+                          ? null
+                          : () => Navigator.pop(dialogContext, true),
+                      child: Text(tr('common.confirm'))),
+                ],
+              )));
+  if (!context.mounted || confirmed != true) return false;
+  for (final field in selected) {
+    final value = values[field]!;
+    field.text = field == note
+        ? appendLine(field.text, '${tr('editor.ocrLabel')}\n$value')
+        : value;
+  }
+  tags.text = appendTagText(tags.text, tr('editor.tagReceiptOcr'));
+  return true;
+}
+
 void cleanupUnusedStickerCandidates(
     Map<String, dynamic> payload, String selectedUri,
     {required bool keepCandidates}) {
@@ -2293,7 +2382,7 @@ Future<String?> chooseStickerCandidate(
     cleanupUnusedStickerCandidates(payload, uri,
         keepCandidates: keepCandidates);
     final adjusted = await adjustStickerCover(context, uri);
-    if (adjusted != null && adjusted != uri && !keepCandidates) {
+    if (adjusted != uri && !keepCandidates) {
       deleteGeneratedStickerFile(uri);
     }
     return adjusted;
@@ -2486,11 +2575,12 @@ Future<String?> chooseStickerCandidate(
     cleanupUnusedStickerCandidates(payload, selected,
         keepCandidates: keepCandidates);
     final adjusted = await adjustStickerCover(context, selected);
-    if (adjusted != null && adjusted != selected && !keepCandidates) {
+    if (adjusted != selected && !keepCandidates) {
       deleteGeneratedStickerFile(selected);
     }
     return adjusted;
   }
+  cleanupUnusedStickerCandidates(payload, '', keepCandidates: keepCandidates);
   return null;
 }
 
@@ -2510,6 +2600,8 @@ Future<Size> _decodeImageSizeFromUri(String sourceUri) async {
   final frame = await codec.getNextFrame();
   final size =
       Size(frame.image.width.toDouble(), frame.image.height.toDouble());
+  frame.image.dispose();
+  codec.dispose();
   _valoraImageSizeCache[sourcePath] = size;
   return size;
 }
@@ -2537,26 +2629,26 @@ Rect _defaultSquareCropForImageSize(Size imageSize) {
   }
   final shortest = math.min(imageSize.width, imageSize.height);
   final sidePx = shortest * visibleSide;
-  final w = (sidePx / imageSize.width).clamp(0.12, 1.0).toDouble();
-  final h = (sidePx / imageSize.height).clamp(0.12, 1.0).toDouble();
+  final w = sidePx / imageSize.width;
+  final h = sidePx / imageSize.height;
   return Rect.fromLTWH((1 - w) / 2, (1 - h) / 2, w, h);
 }
 
-Rect _normalizeSquareCropRect(Rect rect, Size imageSize) {
-  if (imageSize.width <= 0 || imageSize.height <= 0) {
-    return const Rect.fromLTWH(0.12, 0.12, 0.76, 0.76);
-  }
-  final shortest = math.min(imageSize.width, imageSize.height);
-  final minSidePx = shortest * 0.16;
-  final maxSidePx = shortest;
-  final requestedSidePx = math.max(
-      rect.width.abs() * imageSize.width, rect.height.abs() * imageSize.height);
-  final sidePx = requestedSidePx.clamp(minSidePx, maxSidePx).toDouble();
-  final w = (sidePx / imageSize.width).clamp(0.01, 1.0).toDouble();
-  final h = (sidePx / imageSize.height).clamp(0.01, 1.0).toDouble();
-  final cx = rect.center.dx.clamp(w / 2, 1 - w / 2).toDouble();
-  final cy = rect.center.dy.clamp(h / 2, 1 - h / 2).toDouble();
-  return Rect.fromCenter(center: Offset(cx, cy), width: w, height: h);
+/// Resizes a square in display pixels and returns normalized image coordinates.
+Rect resizeSquareCrop(
+    Rect crop, Size displayedImage, Alignment corner, Offset drag) {
+  final w = displayedImage.width, h = displayedImage.height;
+  if (w <= 0 || h <= 0) return crop;
+  final left = corner.x < 0, top = corner.y < 0;
+  final anchorX = (left ? crop.right : crop.left) * w;
+  final anchorY = (top ? crop.bottom : crop.top) * h;
+  final limit =
+      math.min(left ? anchorX : w - anchorX, top ? anchorY : h - anchorY);
+  final delta = (corner.x * drag.dx + corner.y * drag.dy) / 2;
+  final side = (crop.width * w + delta)
+      .clamp(math.min(limit, math.min(w, h) * .16), limit);
+  return Rect.fromLTWH((left ? anchorX - side : anchorX) / w,
+      (top ? anchorY - side : anchorY) / h, side / w, side / h);
 }
 
 Offset _normalizedPointFromLocal(Offset local, Rect imageRect) {
@@ -2569,6 +2661,29 @@ Offset _normalizedPointFromLocal(Offset local, Rect imageRect) {
       .clamp(0.0, 1.0)
       .toDouble();
   return Offset(dx, dy);
+}
+
+(RRect, RRect) _frameGeometry(double canvasSizeDouble, double frameWidthFactor,
+    double cornerRadiusFactor, double cardInsetFactor) {
+  final outerInset = canvasSizeDouble * cardInsetFactor;
+  final cardRect = Rect.fromLTWH(outerInset, outerInset,
+      canvasSizeDouble - outerInset * 2, canvasSizeDouble - outerInset * 2);
+  final radius = (canvasSizeDouble * cornerRadiusFactor)
+      .clamp(canvasSizeDouble * 20 / 1024, canvasSizeDouble * 180 / 1024)
+      .toDouble();
+  final cardRRect = RRect.fromRectAndRadius(cardRect, Radius.circular(radius));
+  final frameWidth = (canvasSizeDouble * frameWidthFactor)
+      .clamp(canvasSizeDouble * 14 / 1024, canvasSizeDouble * 120 / 1024)
+      .toDouble();
+  final innerRect = cardRect.deflate(frameWidth);
+  final innerRadius = math
+      .max(canvasSizeDouble * 12 / 1024, radius - frameWidth * 0.7)
+      .toDouble();
+
+  return (
+    cardRRect,
+    RRect.fromRectAndRadius(innerRect, Radius.circular(innerRadius))
+  );
 }
 
 Future<Uint8List> renderFramedCoverPngBytes(
@@ -2588,17 +2703,9 @@ Future<Uint8List> renderFramedCoverPngBytes(
   final canvas = Canvas(recorder);
   final canvasSizeDouble = canvasSize.toDouble();
 
-  final outerInset = canvasSizeDouble * cardInsetFactor;
-  final cardRect = Rect.fromLTWH(outerInset, outerInset,
-      canvasSizeDouble - outerInset * 2, canvasSizeDouble - outerInset * 2);
-  final radius =
-      (canvasSizeDouble * cornerRadiusFactor).clamp(20.0, 180.0).toDouble();
-  final cardRRect = RRect.fromRectAndRadius(cardRect, Radius.circular(radius));
-  final frameWidth =
-      (canvasSizeDouble * frameWidthFactor).clamp(14.0, 120.0).toDouble();
-  final innerRect = cardRect.deflate(frameWidth);
-  final innerRadius = math.max(12.0, radius - frameWidth * 0.7).toDouble();
-
+  final (cardRRect, clipRRect) = _frameGeometry(
+      canvasSizeDouble, frameWidthFactor, cornerRadiusFactor, cardInsetFactor);
+  final innerRect = clipRRect.outerRect;
   canvas.drawShadow(
       Path()..addRRect(cardRRect), Colors.black.withOpacity(.18), 18, true);
   canvas.drawRRect(cardRRect, Paint()..color = Colors.white);
@@ -2609,8 +2716,6 @@ Future<Uint8List> renderFramedCoverPngBytes(
     cropRect.right * image.width,
     cropRect.bottom * image.height,
   );
-  final clipRRect =
-      RRect.fromRectAndRadius(innerRect, Radius.circular(innerRadius));
   canvas.save();
   canvas.clipRRect(clipRRect);
   canvas.drawImageRect(
@@ -2619,8 +2724,16 @@ Future<Uint8List> renderFramedCoverPngBytes(
 
   final picture = recorder.endRecording();
   final outImage = await picture.toImage(canvasSize, canvasSize);
-  final byteData = await outImage.toByteData(format: ImageByteFormat.png);
-  return byteData?.buffer.asUint8List() ?? Uint8List(0);
+  try {
+    final byteData = await outImage.toByteData(format: ImageByteFormat.png);
+    if (byteData == null) throw StateError('PNG encoding failed');
+    return byteData.buffer.asUint8List();
+  } finally {
+    outImage.dispose();
+    picture.dispose();
+    image.dispose();
+    codec.dispose();
+  }
 }
 
 Future<String> saveFramedCoverImage(
@@ -2663,6 +2776,20 @@ class _CropSelectionPainter extends CustomPainter {
           RRect.fromRectAndRadius(cropRect, Radius.circular(borderRadius)));
     final mask = Path.combine(PathOperation.difference, full, crop);
     canvas.drawPath(mask, Paint()..color = Colors.black.withOpacity(.38));
+    final grid = Paint()
+      ..color = Colors.white54
+      ..strokeWidth = 1;
+    canvas.save();
+    canvas.clipPath(crop);
+    for (final fraction in [1 / 3, 2 / 3]) {
+      final x = cropRect.left + cropRect.width * fraction;
+      final y = cropRect.top + cropRect.height * fraction;
+      canvas.drawLine(
+          Offset(x, cropRect.top), Offset(x, cropRect.bottom), grid);
+      canvas.drawLine(
+          Offset(cropRect.left, y), Offset(cropRect.right, y), grid);
+    }
+    canvas.restore();
     canvas.drawRRect(
       RRect.fromRectAndRadius(cropRect, Radius.circular(borderRadius)),
       Paint()
@@ -2679,7 +2806,7 @@ class _CropSelectionPainter extends CustomPainter {
       oldDelegate.borderRadius != borderRadius;
 }
 
-class _DirectCropSelectionPreview extends StatelessWidget {
+class _DirectCropSelectionPreview extends StatefulWidget {
   final String uri;
   final Size imageSize;
   final Rect cropRect;
@@ -2694,8 +2821,25 @@ class _DirectCropSelectionPreview extends StatelessWidget {
   });
 
   @override
+  State<_DirectCropSelectionPreview> createState() =>
+      _DirectCropSelectionPreviewState();
+}
+
+class _DirectCropSelectionPreviewState
+    extends State<_DirectCropSelectionPreview> {
+  late Offset _origin;
+  late Rect _initial;
+
+  void _start(DragStartDetails details) {
+    _origin = details.globalPosition;
+    _initial = widget.cropRect;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final file = File(filePathFromUriText(uri));
+    final cropRect = widget.cropRect;
+    final imageSize = widget.imageSize;
+    final file = File(filePathFromUriText(widget.uri));
     return LayoutBuilder(
       builder: (context, constraints) {
         final areaSize = Size(constraints.maxWidth, constraints.maxHeight);
@@ -2708,66 +2852,38 @@ class _DirectCropSelectionPreview extends StatelessWidget {
         );
 
         Rect movedBy(Offset delta) {
-          final ndx = delta.dx / math.max(1, imageRect.width);
-          final ndy = delta.dy / math.max(1, imageRect.height);
-          final width = cropRect.width;
-          final height = cropRect.height;
-          final left = (cropRect.left + ndx).clamp(0.0, 1.0 - width).toDouble();
-          final top = (cropRect.top + ndy).clamp(0.0, 1.0 - height).toDouble();
-          return Rect.fromLTWH(left, top, width, height);
+          final x = (_initial.left + delta.dx / imageRect.width)
+              .clamp(0.0, math.max(0.0, 1 - _initial.width));
+          final y = (_initial.top + delta.dy / imageRect.height)
+              .clamp(0.0, math.max(0.0, 1 - _initial.height));
+          return Rect.fromLTWH(
+              x.toDouble(), y.toDouble(), _initial.width, _initial.height);
         }
 
-        Rect resizeRect(String handle, Offset delta) {
-          final ndx = delta.dx / math.max(1, imageRect.width);
-          final ndy = delta.dy / math.max(1, imageRect.height);
-          Rect next = cropRect;
-          switch (handle) {
-            case 'tl':
-              next = Rect.fromLTRB(cropRect.left + ndx, cropRect.top + ndy,
-                  cropRect.right, cropRect.bottom);
-              break;
-            case 'tr':
-              next = Rect.fromLTRB(cropRect.left, cropRect.top + ndy,
-                  cropRect.right + ndx, cropRect.bottom);
-              break;
-            case 'bl':
-              next = Rect.fromLTRB(cropRect.left + ndx, cropRect.top,
-                  cropRect.right, cropRect.bottom + ndy);
-              break;
-            case 'br':
-              next = Rect.fromLTRB(cropRect.left, cropRect.top,
-                  cropRect.right + ndx, cropRect.bottom + ndy);
-              break;
-          }
-          return _normalizeSquareCropRect(next, imageSize);
-        }
-
-        Widget handle(String type, Alignment alignment) {
-          final x =
-              alignment.x < 0 ? cropDisplayRect.left : cropDisplayRect.right;
-          final y =
-              alignment.y < 0 ? cropDisplayRect.top : cropDisplayRect.bottom;
+        Widget handle(Alignment corner) {
+          final point = corner.withinRect(cropDisplayRect);
           return Positioned(
-            left: x - 14,
-            top: y - 14,
+            left: point.dx - 24,
+            top: point.dy - 24,
+            width: 48,
+            height: 48,
             child: GestureDetector(
-              onPanUpdate: (details) =>
-                  onCropRectChanged(resizeRect(type, details.delta)),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.black.withOpacity(.12)),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black.withOpacity(.18),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4))
-                  ],
-                ),
-              ),
+              behavior: HitTestBehavior.opaque,
+              onPanStart: _start,
+              onPanUpdate: (details) => widget.onCropRectChanged(
+                  resizeSquareCrop(_initial, imageRect.size, corner,
+                      details.globalPosition - _origin)),
+              child: Center(
+                  child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black26),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 3)
+                          ]))),
             ),
           );
         }
@@ -2785,34 +2901,22 @@ class _DirectCropSelectionPreview extends StatelessWidget {
                   painter: _CropSelectionPainter(
                       imageRect: imageRect,
                       cropRect: cropDisplayRect,
-                      borderRadius: borderRadius),
+                      borderRadius: widget.borderRadius),
                 ),
               ),
               Positioned.fromRect(
                 rect: cropDisplayRect,
                 child: GestureDetector(
-                  onPanUpdate: (details) =>
-                      onCropRectChanged(movedBy(details.delta)),
+                  onPanStart: _start,
+                  onPanUpdate: (details) => widget.onCropRectChanged(
+                      movedBy(details.globalPosition - _origin)),
                   child: Container(color: Colors.transparent),
                 ),
               ),
-              handle('tl', Alignment.topLeft),
-              handle('tr', Alignment.topRight),
-              handle('bl', Alignment.bottomLeft),
-              handle('br', Alignment.bottomRight),
-              Positioned(
-                left: 10,
-                top: 10,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(.42),
-                      borderRadius: BorderRadius.circular(999)),
-                  child: Text(tr('sticker.directCrop'),
-                      style: TextStyle(fontSize: 11, color: Colors.white)),
-                ),
-              ),
+              handle(Alignment.topLeft),
+              handle(Alignment.topRight),
+              handle(Alignment.bottomLeft),
+              handle(Alignment.bottomRight),
             ]),
           ),
         );
@@ -2821,9 +2925,56 @@ class _DirectCropSelectionPreview extends StatelessWidget {
   }
 }
 
+class _FramedCoverThumbnail extends StatelessWidget {
+  const _FramedCoverThumbnail(
+      {required this.uri,
+      required this.crop,
+      required this.frameWidth,
+      required this.radius,
+      required this.inset});
+
+  final String uri;
+  final Rect crop;
+  final double frameWidth, radius, inset;
+
+  @override
+  Widget build(BuildContext context) {
+    const side = 68.0;
+    final (card, photo) = _frameGeometry(side, frameWidth, radius, inset);
+    return ExcludeSemantics(
+        child: SizedBox.square(
+            dimension: side,
+            child: Stack(children: [
+              Positioned.fromRect(
+                  rect: card.outerRect,
+                  child: DecoratedBox(
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(card.tlRadiusX),
+                          boxShadow: const [
+                        BoxShadow(color: Colors.black26, blurRadius: 2)
+                      ]))),
+              Positioned.fromRect(
+                  rect: photo.outerRect,
+                  child: ClipRRect(
+                      borderRadius: BorderRadius.circular(photo.tlRadiusX),
+                      child: Stack(children: [
+                        Positioned(
+                            left: -crop.left * photo.width / crop.width,
+                            top: -crop.top * photo.height / crop.height,
+                            width: photo.width / crop.width,
+                            height: photo.height / crop.height,
+                            child: Image.file(File(filePathFromUriText(uri)),
+                                fit: BoxFit.fill))
+                      ]))),
+            ])));
+  }
+}
+
 Future<String?> editFramedCover(BuildContext context, String sourceUri) async {
   Rect cropRect = const Rect.fromLTWH(0.12, 0.12, 0.76, 0.76);
-  bool cropInitializedForImage = false;
+  bool saving = false;
+  Size? sourceSize;
   double frameWidthFactor = 0.04;
   double cornerRadiusFactor = 0.11;
   double cardInsetFactor = 0.06;
@@ -2835,257 +2986,320 @@ Future<String?> editFramedCover(BuildContext context, String sourceUri) async {
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
-      return StatefulBuilder(
-        builder: (context, setState) {
-          Widget sectionCard({required Widget child}) => Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.isDark
-                      ? Colors.white.withOpacity(.04)
-                      : const Color(0xFFF7F9FC),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: context.isDark ? Colors.white10 : Colors.black12),
-                ),
-                child: child,
-              );
-          return Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: ValoraGlassSheetSurface(
-                  radius: 28,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: valoraUseSceneLiquidGlass(context)
-                          ? Colors.transparent
-                          : (context.isDark
-                              ? const Color(0xFF111316)
-                              : Colors.white),
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black.withOpacity(.16),
-                            blurRadius: 30,
-                            offset: const Offset(0, 16))
-                      ],
-                    ),
-                    child: SafeArea(
-                      child: SizedBox(
-                        height: MediaQuery.sizeOf(context).height * 0.92,
-                        child: Column(children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-                            child: Row(children: [
-                              Expanded(
-                                  child: Text(tr('sticker.frameCrop'),
-                                      style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w700))),
-                              TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: Text(tr('common.cancel'))),
-                            ]),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 16),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(tr('sticker.frameCropDesc'),
-                                  style:
-                                      TextStyle(fontSize: 12, color: kMuted)),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: AspectRatio(
-                              aspectRatio: 1,
-                              child: FutureBuilder<Size>(
-                                future: imageSizeFuture,
-                                builder: (context, snapshot) {
-                                  if (snapshot.connectionState !=
-                                      ConnectionState.done) {
-                                    return ClipRRect(
-                                        borderRadius: BorderRadius.circular(26),
-                                        child: const ColoredBox(
-                                            color: Color(0xFFF2F5F8),
-                                            child: Center(
-                                                child:
-                                                    CircularProgressIndicator(
-                                                        strokeWidth: 2))));
-                                  }
-                                  final imageSize =
-                                      snapshot.data ?? const Size(1, 1);
-                                  if (!cropInitializedForImage) {
-                                    cropInitializedForImage = true;
-                                    cropRect = _defaultSquareCropForImageSize(
-                                        imageSize);
-                                  }
-                                  return _DirectCropSelectionPreview(
-                                    uri: sourceUri,
-                                    imageSize: imageSize,
-                                    cropRect: cropRect,
-                                    borderRadius: 28,
-                                    onCropRectChanged: (v) => setState(() =>
-                                        cropRect = _normalizeSquareCropRect(
-                                            v, imageSize)),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    sectionCard(
-                                        child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                          Text(tr('sticker.frameStyle'),
-                                              style: TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w700)),
-                                          const SizedBox(height: 10),
-                                          Row(children: [
-                                            const Icon(
-                                                Icons.crop_square_rounded,
-                                                size: 18,
-                                                color: kMuted),
-                                            const SizedBox(width: 8),
-                                            Text(tr('sticker.frameThickness'),
-                                                style: TextStyle(
-                                                    fontSize: 13,
-                                                    color: kMuted)),
-                                            Expanded(
-                                                child: ValoraAdaptiveSlider(
-                                                    min: 0.02,
-                                                    max: 0.10,
-                                                    value: frameWidthFactor,
-                                                    semanticLabel: tr(
-                                                        'sticker.frameThickness'),
-                                                    onChanged: (v) => setState(
-                                                        () => frameWidthFactor =
-                                                            v))),
-                                            SizedBox(
-                                                width: 44,
-                                                child: Text(
-                                                    frameWidthFactor
-                                                        .toStringAsFixed(2),
-                                                    textAlign: TextAlign.right,
-                                                    style: const TextStyle(
-                                                        fontSize: 12,
-                                                        color: kMuted))),
-                                          ]),
-                                          Row(children: [
-                                            const Icon(
-                                                Icons.rounded_corner_rounded,
-                                                size: 18,
-                                                color: kMuted),
-                                            const SizedBox(width: 8),
-                                            Text(tr('sticker.cornerRadius'),
-                                                style: TextStyle(
-                                                    fontSize: 13,
-                                                    color: kMuted)),
-                                            Expanded(
-                                                child: ValoraAdaptiveSlider(
-                                                    min: 0.06,
-                                                    max: 0.18,
-                                                    value: cornerRadiusFactor,
-                                                    semanticLabel: tr(
-                                                        'sticker.cornerRadius'),
-                                                    onChanged: (v) => setState(
-                                                        () =>
-                                                            cornerRadiusFactor =
-                                                                v))),
-                                            SizedBox(
-                                                width: 44,
-                                                child: Text(
-                                                    cornerRadiusFactor
-                                                        .toStringAsFixed(2),
-                                                    textAlign: TextAlign.right,
-                                                    style: const TextStyle(
-                                                        fontSize: 12,
-                                                        color: kMuted))),
-                                          ]),
-                                          Row(children: [
-                                            const Icon(Icons.fit_screen_rounded,
-                                                size: 18, color: kMuted),
-                                            const SizedBox(width: 8),
-                                            Text(tr('sticker.outerMargin'),
-                                                style: TextStyle(
-                                                    fontSize: 13,
-                                                    color: kMuted)),
-                                            Expanded(
-                                                child: ValoraAdaptiveSlider(
-                                                    min: 0.03,
-                                                    max: 0.12,
-                                                    value: cardInsetFactor,
-                                                    semanticLabel: tr(
-                                                        'sticker.outerMargin'),
-                                                    onChanged: (v) => setState(
-                                                        () => cardInsetFactor =
-                                                            v))),
-                                            SizedBox(
-                                                width: 44,
-                                                child: Text(
-                                                    cardInsetFactor
-                                                        .toStringAsFixed(2),
-                                                    textAlign: TextAlign.right,
-                                                    style: const TextStyle(
-                                                        fontSize: 12,
-                                                        color: kMuted))),
-                                          ]),
-                                        ])),
-                                  ]),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                            child: Row(children: [
-                              OutlinedButton.icon(
-                                onPressed: () => setState(() {
-                                  cropInitializedForImage = false;
-                                  cropRect = const Rect.fromLTWH(
-                                      0.12, 0.12, 0.76, 0.76);
-                                  frameWidthFactor = 0.04;
-                                  cornerRadiusFactor = 0.11;
-                                  cardInsetFactor = 0.06;
-                                }),
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: Text(tr('common.reset')),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: FilledButton.icon(
-                                  onPressed: () async {
-                                    final out = await saveFramedCoverImage(
-                                      sourceUri,
-                                      cropRect: cropRect,
-                                      frameWidthFactor: frameWidthFactor,
-                                      cornerRadiusFactor: cornerRadiusFactor,
-                                      cardInsetFactor: cardInsetFactor,
-                                    );
-                                    if (context.mounted)
-                                      Navigator.pop(context, out);
-                                  },
-                                  icon: const Icon(
-                                      Icons.check_circle_outline_rounded),
-                                  label: Text(tr('sticker.generateFrame')),
-                                ),
-                              ),
-                            ]),
-                          ),
-                        ]),
+      return FutureBuilder<Size>(
+          future: imageSizeFuture,
+          builder: (context, snapshot) {
+            final imageSize = snapshot.data;
+            if (sourceSize == null && imageSize != null) {
+              sourceSize = imageSize;
+              cropRect = _defaultSquareCropForImageSize(imageSize);
+            }
+            return StatefulBuilder(
+              builder: (context, setState) {
+                Widget sectionCard({required Widget child}) => Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: context.isDark
+                            ? Colors.white.withOpacity(.04)
+                            : const Color(0xFFF7F9FC),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: context.isDark
+                                ? Colors.white10
+                                : Colors.black12),
                       ),
-                    ),
-                  )));
-        },
-      );
+                      child: child,
+                    );
+                return Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                    child: ValoraGlassSheetSurface(
+                        radius: 28,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: valoraUseSceneLiquidGlass(context)
+                                ? Colors.transparent
+                                : (context.isDark
+                                    ? const Color(0xFF111316)
+                                    : Colors.white),
+                            borderRadius: BorderRadius.circular(28),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Colors.black.withOpacity(.16),
+                                  blurRadius: 30,
+                                  offset: const Offset(0, 16))
+                            ],
+                          ),
+                          child: SafeArea(
+                            child: SizedBox(
+                              height: MediaQuery.sizeOf(context).height * 0.92,
+                              child: Column(children: [
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 14, 12, 8),
+                                  child: Row(children: [
+                                    Expanded(
+                                        child: Text(tr('sticker.frameCrop'),
+                                            style: TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w700))),
+                                    TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: Text(tr('common.cancel'))),
+                                  ]),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 16),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(tr('sticker.frameCropDesc'),
+                                        style: TextStyle(
+                                            fontSize: 12, color: kMuted)),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16),
+                                  child: SizedBox(
+                                    height: math.min(
+                                        MediaQuery.sizeOf(context).width - 32,
+                                        MediaQuery.sizeOf(context).height *
+                                            .39),
+                                    child: imageSize != null
+                                        ? _DirectCropSelectionPreview(
+                                            uri: sourceUri,
+                                            imageSize: imageSize,
+                                            cropRect: cropRect,
+                                            borderRadius: 0,
+                                            onCropRectChanged: (v) =>
+                                                setState(() => cropRect = v))
+                                        : Center(
+                                            child: snapshot.hasError
+                                                ? Text(tr(
+                                                    'native.error.invalidFormat'))
+                                                : const CircularProgressIndicator(
+                                                    strokeWidth: 2)),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    physics: const BouncingScrollPhysics(),
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 12),
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          sectionCard(
+                                              child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                Row(children: [
+                                                  Expanded(
+                                                      child: Text(
+                                                          tr(
+                                                              'sticker.frameStyle'),
+                                                          style: const TextStyle(
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700))),
+                                                  if (imageSize != null)
+                                                    _FramedCoverThumbnail(
+                                                        uri: sourceUri,
+                                                        crop: cropRect,
+                                                        frameWidth:
+                                                            frameWidthFactor,
+                                                        radius:
+                                                            cornerRadiusFactor,
+                                                        inset: cardInsetFactor)
+                                                ]),
+                                                const SizedBox(height: 10),
+                                                Row(children: [
+                                                  const Icon(
+                                                      Icons.crop_square_rounded,
+                                                      size: 18,
+                                                      color: kMuted),
+                                                  const SizedBox(width: 8),
+                                                  Text(tr('sticker.frameThickness'),
+                                                      style: TextStyle(
+                                                          fontSize: 13,
+                                                          color: kMuted)),
+                                                  Expanded(
+                                                      child: ValoraAdaptiveSlider(
+                                                          min: 0.02,
+                                                          max: 0.10,
+                                                          value:
+                                                              frameWidthFactor,
+                                                          semanticLabel: tr(
+                                                              'sticker.frameThickness'),
+                                                          onChanged: (v) =>
+                                                              setState(() =>
+                                                                  frameWidthFactor =
+                                                                      v))),
+                                                  SizedBox(
+                                                      width: 44,
+                                                      child: Text(
+                                                          frameWidthFactor
+                                                              .toStringAsFixed(
+                                                                  2),
+                                                          textAlign:
+                                                              TextAlign.right,
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize: 12,
+                                                                  color:
+                                                                      kMuted))),
+                                                ]),
+                                                Row(children: [
+                                                  const Icon(
+                                                      Icons
+                                                          .rounded_corner_rounded,
+                                                      size: 18,
+                                                      color: kMuted),
+                                                  const SizedBox(width: 8),
+                                                  Text(tr('sticker.cornerRadius'),
+                                                      style: TextStyle(
+                                                          fontSize: 13,
+                                                          color: kMuted)),
+                                                  Expanded(
+                                                      child: ValoraAdaptiveSlider(
+                                                          min: 0.06,
+                                                          max: 0.18,
+                                                          value:
+                                                              cornerRadiusFactor,
+                                                          semanticLabel: tr(
+                                                              'sticker.cornerRadius'),
+                                                          onChanged: (v) =>
+                                                              setState(() =>
+                                                                  cornerRadiusFactor =
+                                                                      v))),
+                                                  SizedBox(
+                                                      width: 44,
+                                                      child: Text(
+                                                          cornerRadiusFactor
+                                                              .toStringAsFixed(
+                                                                  2),
+                                                          textAlign:
+                                                              TextAlign.right,
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize: 12,
+                                                                  color:
+                                                                      kMuted))),
+                                                ]),
+                                                Row(children: [
+                                                  const Icon(
+                                                      Icons.fit_screen_rounded,
+                                                      size: 18,
+                                                      color: kMuted),
+                                                  const SizedBox(width: 8),
+                                                  Text(
+                                                      tr('sticker.outerMargin'),
+                                                      style: TextStyle(
+                                                          fontSize: 13,
+                                                          color: kMuted)),
+                                                  Expanded(
+                                                      child: ValoraAdaptiveSlider(
+                                                          min: 0.03,
+                                                          max: 0.12,
+                                                          value:
+                                                              cardInsetFactor,
+                                                          semanticLabel: tr(
+                                                              'sticker.outerMargin'),
+                                                          onChanged: (v) =>
+                                                              setState(() =>
+                                                                  cardInsetFactor =
+                                                                      v))),
+                                                  SizedBox(
+                                                      width: 44,
+                                                      child: Text(
+                                                          cardInsetFactor
+                                                              .toStringAsFixed(
+                                                                  2),
+                                                          textAlign:
+                                                              TextAlign.right,
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize: 12,
+                                                                  color:
+                                                                      kMuted))),
+                                                ]),
+                                              ])),
+                                        ]),
+                                  ),
+                                ),
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                                  child: Row(children: [
+                                    OutlinedButton.icon(
+                                      onPressed: () => setState(() {
+                                        if (sourceSize != null)
+                                          cropRect =
+                                              _defaultSquareCropForImageSize(
+                                                  sourceSize!);
+                                        frameWidthFactor = 0.04;
+                                        cornerRadiusFactor = 0.11;
+                                        cardInsetFactor = 0.06;
+                                      }),
+                                      icon: const Icon(Icons.refresh_rounded),
+                                      label: Text(tr('common.reset')),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: FilledButton.icon(
+                                        onPressed: saving || imageSize == null
+                                            ? null
+                                            : () async {
+                                                setState(() => saving = true);
+                                                try {
+                                                  final out =
+                                                      await saveFramedCoverImage(
+                                                    sourceUri,
+                                                    cropRect: cropRect,
+                                                    frameWidthFactor:
+                                                        frameWidthFactor,
+                                                    cornerRadiusFactor:
+                                                        cornerRadiusFactor,
+                                                    cardInsetFactor:
+                                                        cardInsetFactor,
+                                                  );
+                                                  if (context.mounted &&
+                                                      ModalRoute.of(context)
+                                                              ?.isCurrent ==
+                                                          true) {
+                                                    Navigator.pop(context, out);
+                                                  } else {
+                                                    deleteGeneratedStickerFile(
+                                                        out);
+                                                  }
+                                                } catch (_) {
+                                                  if (context.mounted) {
+                                                    setState(
+                                                        () => saving = false);
+                                                    showNativeSnack(context,
+                                                        tr('native.error.processingFailed'));
+                                                  }
+                                                }
+                                              },
+                                        icon: const Icon(
+                                            Icons.check_circle_outline_rounded),
+                                        label:
+                                            Text(tr('sticker.generateFrame')),
+                                      ),
+                                    ),
+                                  ]),
+                                ),
+                              ]),
+                            ),
+                          ),
+                        )));
+              },
+            );
+          });
     },
   );
   return result;
@@ -3422,8 +3636,10 @@ Future<String?> editManualTraceSticker(
                           const SizedBox(height: 10),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: AspectRatio(
-                              aspectRatio: 1,
+                            child: SizedBox(
+                              height: math.min(
+                                  MediaQuery.sizeOf(context).width - 32,
+                                  MediaQuery.sizeOf(context).height * .39),
                               child: FutureBuilder<Size>(
                                 future: imageSizeFuture,
                                 builder: (context, snapshot) {

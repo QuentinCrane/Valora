@@ -714,38 +714,14 @@ class _ComposePageState extends State<ComposePage> {
   }
 
   Future<void> ocrReceiptIntoForm() async {
-    mediumHaptic();
-    final result = await NativeBridge.recognizeReceiptFromImageResult();
-    if (!mounted) return;
-    if (showNativeBridgeFailure(context, result)) return;
-    final data = nativeJsonMap(result.value);
-    if (data['found'] != true) {
-      if (mounted) showNativeSnack(context, tr('compose.ocrNoText'));
-      return;
-    }
-    final priceText = (data['priceCandidate'] ?? '').toString();
-    final dateTextValue = (data['dateCandidate'] ?? '').toString();
-    final titleText = (data['nameCandidate'] ?? '').toString();
-    final fullText = (data['fullText'] ?? '').toString();
-    setState(() {
-      if (price.text.trim().isEmpty && priceText.isNotEmpty)
-        price.text = priceText;
-      if (purchaseDate.text.trim().isEmpty ||
-          purchaseDate.text == dateText(DateTime.now())) {
-        if (dateTextValue.isNotEmpty) purchaseDate.text = dateTextValue;
-      }
-      if (name.text.trim().isEmpty && titleText.isNotEmpty)
-        name.text = titleText.take(24);
-      tagsText.text = appendTagText(tagsText.text, tr('compose.tagReceiptOcr'));
-      note.text = appendLine(
-          note.text, '${tr('compose.ocrNote')}\n${fullText.take(500)}');
-    });
-    if (mounted)
-      showNativeSnack(
-          context,
-          priceText.isEmpty
-              ? tr('compose.ocrWrittenToNote')
-              : tr('compose.ocrFilledPrice').replaceAll('{price}', priceText));
+    final applied = await _importReceipt(context,
+        name: name,
+        price: price,
+        date: purchaseDate,
+        note: note,
+        tags: tagsText,
+        suggestToday: true);
+    if (mounted && applied) setState(() {});
   }
 
   void pickDate(TextEditingController controller) async {

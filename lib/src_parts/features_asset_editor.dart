@@ -670,36 +670,14 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
   }
 
   Future<void> ocrReceiptIntoForm() async {
-    mediumHaptic();
-    final result = await NativeBridge.recognizeReceiptFromImageResult();
-    if (!mounted) return;
-    if (showNativeBridgeFailure(context, result)) return;
-    final data = nativeJsonMap(result.value);
-    if (data['found'] != true) {
-      if (mounted) showNativeSnack(context, tr('editor.ocrNoText'));
-      return;
-    }
-    final priceText = (data['priceCandidate'] ?? '').toString();
-    final dateTextValue = (data['dateCandidate'] ?? '').toString();
-    final titleText = (data['nameCandidate'] ?? '').toString();
-    final fullText = (data['fullText'] ?? '').toString();
-    setState(() {
-      if (price.text.trim().isEmpty && priceText.isNotEmpty)
-        price.text = priceText;
-      if (purchaseDate.text.trim().isEmpty && dateTextValue.isNotEmpty)
-        purchaseDate.text = dateTextValue;
-      if (name.text.trim().isEmpty && titleText.isNotEmpty)
-        name.text = titleText.take(24);
-      tagsText.text = appendTagText(tagsText.text, tr('editor.tagReceiptOcr'));
-      note.text = appendLine(
-          note.text, '${tr('editor.ocrLabel')}：\n${fullText.take(500)}');
-    });
-    if (mounted)
-      showNativeSnack(
-          context,
-          priceText.isEmpty
-              ? tr('editor.ocrWrittenToNote')
-              : '${tr('editor.ocrPriceFilled')}：$priceText');
+    final applied = await _importReceipt(context,
+        name: name,
+        price: price,
+        date: purchaseDate,
+        note: note,
+        tags: tagsText,
+        suggestToday: widget.initial == null);
+    if (mounted && applied) setState(() {});
   }
 
   void editAddon() => editAddonAt(null);
