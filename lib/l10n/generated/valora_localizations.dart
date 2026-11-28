@@ -5696,6 +5696,42 @@ abstract class ValoraLocalizations {
   /// **'已归档'**
   String get message_wish_archived;
 
+  /// No description provided for @message_home_noMatches.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'没有符合条件的资产'**
+  String get message_home_noMatches;
+
+  /// No description provided for @message_home_noMatchesHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'清除搜索和筛选，即可查看全部资产。'**
+  String get message_home_noMatchesHint;
+
+  /// No description provided for @message_wish_emptyArchive.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'暂无归档心愿'**
+  String get message_wish_emptyArchive;
+
+  /// No description provided for @message_wish_archiveHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'归档后的心愿会显示在这里。'**
+  String get message_wish_archiveHint;
+
+  /// No description provided for @message_wish_emptyHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'记下一件正在考虑购买的物品。'**
+  String get message_wish_emptyHint;
+
+  /// No description provided for @message_wish_add.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'添加心愿'**
+  String get message_wish_add;
+
   /// No description provided for @message_wish_empty.
   ///
   /// In zh_Hans, this message translates to:

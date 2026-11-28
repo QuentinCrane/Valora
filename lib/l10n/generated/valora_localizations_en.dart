@@ -3083,6 +3083,26 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_wish_archived => 'Archived';
 
   @override
+  String get message_home_noMatches => 'No matching assets';
+
+  @override
+  String get message_home_noMatchesHint =>
+      'Clear the search and filters to see all assets.';
+
+  @override
+  String get message_wish_emptyArchive => 'No archived wishes';
+
+  @override
+  String get message_wish_archiveHint => 'Wishes you archive appear here.';
+
+  @override
+  String get message_wish_emptyHint =>
+      'Save something you are considering buying.';
+
+  @override
+  String get message_wish_add => 'Add wish';
+
+  @override
   String get message_wish_empty => 'No wishes yet';
 
   @override

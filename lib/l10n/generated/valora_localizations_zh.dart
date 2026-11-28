@@ -2873,6 +2873,24 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_wish_archived => '已归档';
 
   @override
+  String get message_home_noMatches => '没有符合条件的资产';
+
+  @override
+  String get message_home_noMatchesHint => '清除搜索和筛选，即可查看全部资产。';
+
+  @override
+  String get message_wish_emptyArchive => '暂无归档心愿';
+
+  @override
+  String get message_wish_archiveHint => '归档后的心愿会显示在这里。';
+
+  @override
+  String get message_wish_emptyHint => '记下一件正在考虑购买的物品。';
+
+  @override
+  String get message_wish_add => '添加心愿';
+
+  @override
   String get message_wish_empty => '还没有心愿';
 
   @override
@@ -7267,6 +7285,24 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
 
   @override
   String get message_wish_archived => '已归档';
+
+  @override
+  String get message_home_noMatches => '没有符合条件的资产';
+
+  @override
+  String get message_home_noMatchesHint => '清除搜索和筛选，即可查看全部资产。';
+
+  @override
+  String get message_wish_emptyArchive => '暂无归档心愿';
+
+  @override
+  String get message_wish_archiveHint => '归档后的心愿会显示在这里。';
+
+  @override
+  String get message_wish_emptyHint => '记下一件正在考虑购买的物品。';
+
+  @override
+  String get message_wish_add => '添加心愿';
 
   @override
   String get message_wish_empty => '还没有心愿';
@@ -11667,6 +11703,24 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
 
   @override
   String get message_wish_archived => '已歸檔';
+
+  @override
+  String get message_home_noMatches => '沒有符合條件的資產';
+
+  @override
+  String get message_home_noMatchesHint => '清除搜尋和篩選，即可查看全部資產。';
+
+  @override
+  String get message_wish_emptyArchive => '暫無封存心願';
+
+  @override
+  String get message_wish_archiveHint => '封存後的心願會顯示在這裡。';
+
+  @override
+  String get message_wish_emptyHint => '記下一件正在考慮購買的物品。';
+
+  @override
+  String get message_wish_add => '新增心願';
 
   @override
   String get message_wish_empty => '還沒有願望';

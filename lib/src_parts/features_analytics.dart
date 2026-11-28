@@ -13,11 +13,7 @@ class AnalyticsHomePage extends StatelessWidget {
     return SliverPageFrame(
       scrollKey: const PageStorageKey<String>('valora.analytics'),
       sections: [
-        (_) => Text(tr('analytics.title'),
-            style: Theme.of(context)
-                .textTheme
-                .displaySmall
-                ?.copyWith(fontWeight: FontWeight.normal, height: 0.95)),
+        (_) => ValoraPageTitle(tr('analytics.title')),
         (_) => const SizedBox(height: 6),
         (_) => Text(tr('analytics.subtitle'),
             style: const TextStyle(color: kMuted)),

@@ -90,7 +90,6 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
                                   fontWeight: FontWeight.normal,
                                   height: 1.0,
                                   letterSpacing: -.35))),
-                  ValuePill(tr('settings.pill.submenu')),
                 ]),
               ),
               const SizedBox(height: 8),
@@ -109,12 +108,7 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
     }
     return PageFrame(children: [
       Row(children: [
-        Expanded(
-            child: Text(tr('settings.title'),
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.normal,
-                    height: 1.0,
-                    letterSpacing: -.35))),
+        Expanded(child: ValoraPageTitle(tr('settings.title'))),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
@@ -139,10 +133,6 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
           ]),
         ),
       ]),
-      const SizedBox(height: 12),
-      SettingsHeroCard(),
-      const SizedBox(height: 12),
-      const FormatPreviewCard(),
       const SizedBox(height: 12),
       TutorialTargetAnchor(
           id: 'settings.menu',
@@ -200,6 +190,10 @@ class _SettingsHomePageState extends State<SettingsHomePage> {
                     tlf('{count} 份', {'count': '${store.snapshots.length}'})),
                 onMotionTap: (source) => showBackupManager(source)),
           ])),
+      const SizedBox(height: 16),
+      const SettingsHeroCard(),
+      const SizedBox(height: 12),
+      const FormatPreviewCard(),
     ]);
   }
 
@@ -1133,15 +1127,21 @@ class SettingsSection extends StatelessWidget {
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 7),
-            child: Text(title,
-                style: const TextStyle(
-                    color: kMuted,
-                    fontWeight: FontWeight.normal,
-                    fontSize: 12,
-                    letterSpacing: .3))),
+            child: Semantics(
+              header: true,
+              child: Text(title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      )),
+            )),
         AppCard(
             padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
-            child: Column(children: children)),
+            child: Column(children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: 48),
+                children[i],
+              ],
+            ])),
       ]);
 }
 

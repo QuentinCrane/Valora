@@ -1219,64 +1219,29 @@ class WishHomePage extends StatelessWidget {
     final list = store.wishShowArchived ? archived : active;
     final total = active.fold(0.0, (s, w) => s + w.expectedPrice);
     final header = <Widget>[
-      Row(children: [
-        Expanded(
-            child: Text(tr('wish.title'),
-                style: Theme.of(context)
-                    .textTheme
-                    .displaySmall
-                    ?.copyWith(fontWeight: FontWeight.normal, height: .95))),
-        HeaderIcon(
-            icon: Icons.keyboard_arrow_down_rounded,
-            onTap: () {
-              tapHaptic();
-              store.setWishArchivedFilter(!store.wishShowArchived);
-            }),
-      ]),
-      const SizedBox(height: 24),
+      ValoraPageTitle(tr('wish.title')),
+      const SizedBox(height: 16),
       TutorialTargetAnchor(
           id: 'wish.summary',
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-                color: context.isDark ? kCardDark : Colors.white,
-                borderRadius: BorderRadius.circular(32),
-                boxShadow: [softShadow(context)]),
-            child: Row(children: [
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(tr('wish.totalValue'),
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.normal)),
-                    const SizedBox(height: 12),
-                    Text(money(total, store.settings),
-                        style: const TextStyle(
-                            fontSize: 21,
-                            height: .95,
-                            fontWeight: FontWeight.normal)),
-                    const SizedBox(height: 12),
-                    Text(tr('wish.count').replaceAll('{n}', '${active.length}'),
-                        style: const TextStyle(
-                            color: kMuted,
-                            fontSize: 15,
-                            fontWeight: FontWeight.normal)),
-                  ])),
-              Container(
-                  width: 92,
-                  height: 92,
-                  decoration: BoxDecoration(
-                      color: kBrand.withOpacity(.62),
-                      borderRadius: BorderRadius.circular(28)),
-                  child: const Center(
-                      child: Text('✨', style: TextStyle(fontSize: 27)))),
+          child: AppCard(
+            padding: const EdgeInsets.all(20),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('wish.totalValue'),
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Text(money(total, store.settings),
+                  style: Theme.of(context).textTheme.displaySmall),
+              const SizedBox(height: 8),
+              Text(tr('wish.count').replaceAll('{n}', active.length.toString()),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ]),
           )),
       const SizedBox(height: 12),
       TutorialTargetAnchor(
           id: 'wish.filters',
-          child: Row(children: [
+          child: Wrap(runSpacing: 4, children: [
             FilterPill(
                 label: tr('wish.active'),
                 active: !store.wishShowArchived,
@@ -1308,30 +1273,20 @@ class WishHomePage extends StatelessWidget {
             sliver: SliverToBoxAdapter(
               child: TutorialTargetAnchor(
                 id: 'wish.list',
-                child: Padding(
-                  padding: EdgeInsets.only(
-                      top: MediaQuery.sizeOf(context).height * .22),
-                  child: Column(children: [
-                    Text('📦',
-                        style: TextStyle(
-                            fontSize: 76, color: kMuted.withOpacity(.25))),
-                    const SizedBox(height: 10),
-                    Text(tr('wish.empty'),
-                        style: const TextStyle(
-                            fontSize: 21, fontWeight: FontWeight.normal)),
-                    const SizedBox(height: 8),
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text(tr('wish.emptyTapPrefix'),
-                          style: const TextStyle(color: kMuted, fontSize: 18)),
-                      const CircleAvatar(
-                          radius: 14,
-                          backgroundColor: Color(0xFF111214),
-                          child: Icon(Icons.add_rounded,
-                              color: Colors.white, size: 20)),
-                      Text(tr('wish.emptyTapSuffix'),
-                          style: const TextStyle(color: kMuted, fontSize: 18))
-                    ]),
-                  ]),
+                child: EmptyStateCard(
+                  icon: store.wishShowArchived ? '🗂️' : '✨',
+                  title: tr(store.wishShowArchived
+                      ? 'wish.emptyArchive'
+                      : 'wish.empty'),
+                  subtitle: tr(store.wishShowArchived
+                      ? 'wish.archiveHint'
+                      : 'wish.emptyHint'),
+                  actionLabel:
+                      tr(store.wishShowArchived ? 'wish.active' : 'wish.add'),
+                  onAction: store.wishShowArchived
+                      ? () => store.setWishArchivedFilter(false)
+                      : () => Navigator.of(context).push(softRoute(
+                          const ComposePage(initialTab: ComposeTab.wish))),
                 ),
               ),
             ),
@@ -1358,7 +1313,8 @@ class WishHomePage extends StatelessWidget {
               ),
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: 116)),
+        SliverToBoxAdapter(
+            child: SizedBox(height: valoraPageBottomInset(context))),
       ],
     );
   }

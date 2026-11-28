@@ -93,6 +93,7 @@ class AssetHomePage extends StatelessWidget {
 
   Widget _buildHome(BuildContext context, AppStore store) {
     final filtered = store.filteredAssets;
+    final hasRecords = store.assets.isNotEmpty;
     final header = <Widget>[
       HomeHeroHeader(store: store, visibleCount: filtered.length),
       const SizedBox(height: 14),
@@ -125,12 +126,18 @@ class AssetHomePage extends StatelessWidget {
               child: TutorialTargetAnchor(
                 id: 'home.empty',
                 child: EmptyStateCard(
-                    icon: '📦',
-                    title: tr('home.emptyTitle'),
-                    subtitle: tr('home.emptySubtitle'),
-                    actionLabel: tr('home.addAsset'),
-                    onAction: () => Navigator.of(context).push(softRoute(
-                        const ComposePage(initialTab: ComposeTab.asset)))),
+                    icon: hasRecords ? '🔎' : '📦',
+                    title:
+                        tr(hasRecords ? 'home.noMatches' : 'home.emptyTitle'),
+                    subtitle: tr(hasRecords
+                        ? 'home.noMatchesHint'
+                        : 'home.emptySubtitle'),
+                    actionLabel:
+                        tr(hasRecords ? 'home.resetFilters' : 'home.addAsset'),
+                    onAction: hasRecords
+                        ? store.resetFilters
+                        : () => Navigator.of(context).push(softRoute(
+                            const ComposePage(initialTab: ComposeTab.asset)))),
               ),
             ),
           )
@@ -162,7 +169,8 @@ class AssetHomePage extends StatelessWidget {
           )
         else
           AssetStickerGrid(assets: filtered, store: store),
-        const SliverToBoxAdapter(child: SizedBox(height: 116)),
+        SliverToBoxAdapter(
+            child: SizedBox(height: valoraPageBottomInset(context))),
       ],
     );
   }
@@ -178,15 +186,17 @@ class ResponsiveAssetGrid extends StatelessWidget {
     if (width >= 1180) return 5;
     if (width >= 920) return 4;
     if (width >= 620) return 3;
-    return 2;
+    return width >= 342 ? 2 : 1;
   }
 
   @override
   Widget build(BuildContext context) {
     return SliverLayoutBuilder(builder: (context, constraints) {
       const spacing = 10.0;
-      final columns = _columnCount(constraints.crossAxisExtent);
-      final cardHeight = columns >= 3 ? 168.0 : 176.0;
+      final scale =
+          math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
+      final columns = _columnCount(constraints.crossAxisExtent / scale);
+      final cardHeight = (columns >= 3 ? 168.0 : 176.0) + 80 * (scale - 1);
       return SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         sliver: SliverGrid(
@@ -264,19 +274,11 @@ class HomeHeroHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+      padding: const EdgeInsets.only(top: 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(
-              child: Text(appDisplayName(context),
-                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontSize: 23,
-                      fontWeight: FontWeight.normal,
-                      letterSpacing: -.28,
-                      color: dark ? Colors.white : kText,
-                      height: 1.0))),
+          Expanded(child: ValoraPageTitle(appDisplayName(context))),
           _HeaderGlassPill(onSearch: (sourceContext) {
             lightHaptic();
             showSearchSheet(sourceContext);
@@ -370,25 +372,23 @@ class _HeaderGlassPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final actions = Row(mainAxisSize: MainAxisSize.min, children: [
       ValoraMotionTrigger(
-          builder: (sourceContext) => InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => onSearch(sourceContext),
-              child: const SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Icon(Icons.search_rounded, size: 25)))),
+        builder: (source) => IconButton(
+          tooltip: tr('home.searchTitle'),
+          onPressed: () => onSearch(source),
+          icon: const Icon(Icons.search_rounded),
+        ),
+      ),
       ValoraMotionTrigger(
-          builder: (sourceContext) => InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => onFilter(sourceContext),
-              child: const SizedBox(
-                  width: 46,
-                  height: 48,
-                  child: Icon(Icons.keyboard_arrow_down_rounded, size: 28)))),
+        builder: (source) => IconButton(
+          tooltip: tr('home.filterTitle'),
+          onPressed: () => onFilter(source),
+          icon: const Icon(Icons.tune_rounded),
+        ),
+      ),
     ]);
     if (valoraUseSceneLiquidGlass(context)) {
       return SizedBox(
-        width: 94,
+        width: 96,
         height: 48,
         child: ValoraGlassMaterial(
           radius: 999,
@@ -1197,13 +1197,11 @@ class FilterPill extends StatelessWidget {
             onTap();
           },
           child: ValoraMinimumTouchTarget(
-            minWidth: 0,
             child: AnimatedContainer(
               duration: valoraMotionDuration(
                   context, const Duration(milliseconds: 160),
                   reduced: const Duration(milliseconds: 100)),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: active ? kBrand : (context.isDark ? kSoftDark : kSoft),
                 borderRadius: BorderRadius.circular(999),
@@ -1212,7 +1210,7 @@ class FilterPill extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: active
-                      ? (context.isDark ? kBrandInk : kBrandInk)
+                      ? kBrandInk
                       : (context.isDark
                           ? Colors.white.withOpacity(.86)
                           : kText),
@@ -1435,8 +1433,8 @@ class AssetListTileCard extends StatelessWidget {
         },
         child: AppCard(
           padding: const EdgeInsets.all(12),
-          child: SizedBox(
-            height: 70,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 70),
             child: Row(children: [
               AssetIcon(asset: asset, store: store, size: 52),
               const SizedBox(width: 12),
@@ -1583,7 +1581,7 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = Container(
+    return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: context.isDark ? kCardDark.withOpacity(.96) : Colors.white,
@@ -1595,28 +1593,13 @@ class AppCard extends StatelessWidget {
       ),
       child: child,
     );
-    if (_ValoraMotionFlightScope.isInFlight(context) ||
-        _ValoraSharedRouteScope.contains(context)) {
-      return card;
-    }
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: 1),
-      duration: valoraMotionDuration(context, const Duration(milliseconds: 320),
-          reduced: const Duration(milliseconds: 180)),
-      curve: Curves.easeOutCubic,
-      child: card,
-      builder: (context, t, content) => Opacity(
-        opacity: t,
-        child: Transform.scale(scale: .985 + .015 * t, child: content),
-      ),
-    );
   }
 }
 
 BoxShadow softShadow(BuildContext context) => BoxShadow(
     color: Colors.black.withOpacity(context.isDark ? 0.18 : 0.06),
-    blurRadius: 18,
-    offset: const Offset(0, 8));
+    blurRadius: 12,
+    offset: const Offset(0, 4));
 
 class AssetIcon extends StatelessWidget {
   final Asset asset;

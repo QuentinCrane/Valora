@@ -7,7 +7,7 @@ class ShellPage extends StatefulWidget {
   State<ShellPage> createState() => _ShellPageState();
 }
 
-class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
+class _ShellPageState extends State<ShellPage> {
   int index = 0;
   bool _handledInitialIntent = false;
   bool _autoShowingOnboarding = false;
@@ -18,21 +18,10 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
   int _onboardingIndex = 0;
   Timer? _onboardingRetryTimer;
   late final PageController _pageController;
-  late final AnimationController _dockGlassController;
-  late final AnimationController _addGlassController;
-
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: index);
-    _dockGlassController = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 460),
-        reverseDuration: const Duration(milliseconds: 460));
-    _addGlassController = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 360),
-        reverseDuration: const Duration(milliseconds: 360));
     _onboardingOverlayRequest.addListener(_handleOnboardingRequest);
     NativeBridge.listenIncomingIntents(_handleIntentInfo);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -207,8 +196,6 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
   void dispose() {
     _onboardingRetryTimer?.cancel();
     _onboardingOverlayRequest.removeListener(_handleOnboardingRequest);
-    _dockGlassController.dispose();
-    _addGlassController.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -265,11 +252,21 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
     if (next == 2 || next == 3) _prewarmAnalyticsSnapshot();
     tapHaptic();
     setState(() => index = next);
-    _pageController.animateToPage(
-      next,
-      duration: const Duration(milliseconds: 430),
-      curve: Curves.easeOutCubic,
-    );
+    _moveToPage(next);
+  }
+
+  Future<void> _moveToPage(int next) async {
+    if (!_pageController.hasClients) return;
+    final distance = ((_pageController.page ?? index.toDouble()) - next).abs();
+    final duration = valoraMotionDuration(
+        context, const Duration(milliseconds: 240),
+        reduced: const Duration(milliseconds: 130));
+    if (distance > 1 || duration == Duration.zero) {
+      _pageController.jumpToPage(next);
+    } else {
+      await _pageController.animateToPage(next,
+          duration: duration, curve: Curves.easeOutCubic);
+    }
   }
 
   List<_TutorialStepData> _shellOnboardingSteps(AppStore store) {
@@ -388,18 +385,18 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
     if (!mounted || _onboardingRequest == null) return;
     final steps = _shellOnboardingSteps(context.readStore);
     if (_onboardingIndex >= steps.length) return;
-    final step = steps[_onboardingIndex];
+    final stepIndex = _onboardingIndex;
+    final request = _onboardingRequest;
+    final step = steps[stepIndex];
     if (index != step.tabIndex) {
       setState(() => index = step.tabIndex.clamp(0, 3).toInt());
-      if (_pageController.hasClients) {
-        await _pageController.animateToPage(index,
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutCubic);
-      }
+      await _moveToPage(index);
     }
     for (final delay in const [120, 260, 420]) {
       await Future<void>.delayed(Duration(milliseconds: delay));
-      if (!mounted || _onboardingRequest == null) return;
+      if (!mounted ||
+          _onboardingRequest != request ||
+          _onboardingIndex != stepIndex) return;
       await _TutorialTargetRegistry.ensureVisible(
           step.targetId, MediaQuery.sizeOf(context));
       if (mounted) setState(() {});
@@ -438,33 +435,13 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
   void _setDockMagicActive(bool active) {
     if (_dockMagicActive == active || !mounted) return;
     if (valoraMotionTier(context) == ValoraMotionTier.off) return;
-    final duration = valoraMotionDuration(
-        context, const Duration(milliseconds: 460),
-        reduced: const Duration(milliseconds: 270));
-    _dockGlassController.duration = duration;
-    _dockGlassController.reverseDuration = duration;
     setState(() => _dockMagicActive = active);
-    if (active) {
-      _dockGlassController.forward();
-    } else {
-      _dockGlassController.reverse();
-    }
   }
 
   void _setAddMagicActive(bool active) {
     if (_addMagicActive == active || !mounted) return;
     if (valoraMotionTier(context) == ValoraMotionTier.off) return;
-    final duration = valoraMotionDuration(
-        context, const Duration(milliseconds: 360),
-        reduced: const Duration(milliseconds: 210));
-    _addGlassController.duration = duration;
-    _addGlassController.reverseDuration = duration;
     setState(() => _addMagicActive = active);
-    if (active) {
-      _addGlassController.forward();
-    } else {
-      _addGlassController.reverse();
-    }
   }
 
   @override
@@ -479,6 +456,7 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
     final media = MediaQuery.of(context);
     final safe = media.padding;
     final screen = media.size;
+    final showRail = valoraUsesNavigationRail(context);
     final dockWidth =
         math.min(screen.width - 124, 404.0).clamp(192.0, 404.0).toDouble();
     final dockHeight = 76.0;
@@ -539,7 +517,47 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
     );
 
     Widget shellLayer;
-    if (useLiquidGlass) {
+    if (showRail) {
+      shellLayer = SafeArea(
+        right: false,
+        top: false,
+        bottom: false,
+        child: Row(children: [
+          SafeArea(
+            left: false,
+            right: false,
+            child: TutorialTargetAnchor(
+              id: 'shell.dock',
+              child: NavigationRail(
+                scrollable: true,
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                labelType: NavigationRailLabelType.all,
+                leading: TutorialTargetAnchor(
+                  id: 'shell.addButton',
+                  child: FloatingActionButton.small(
+                    tooltip: tr('common.add'),
+                    onPressed: () => openCompose(context,
+                        index == 1 ? ComposeTab.wish : ComposeTab.asset),
+                    child: const Icon(Icons.add_rounded),
+                  ),
+                ),
+                selectedIndex: index,
+                onDestinationSelected: _goToTab,
+                destinations: [
+                  for (final item in _dockItems())
+                    NavigationRailDestination(
+                        icon: Icon(item.icon), label: Text(item.label)),
+                ],
+              ),
+            ),
+          ),
+          const VerticalDivider(width: 1),
+          Expanded(
+              child: ValoraAdaptiveContent(
+                  maxWidth: 1040, child: shellBackground)),
+        ]),
+      );
+    } else if (useLiquidGlass) {
       shellLayer = lge.LiquidGlassView(
         realTimeCapture: valoraLiquidGlassRealtimeCapture(context),
         useSync: valoraLiquidGlassUseSync(context),
@@ -632,7 +650,7 @@ class _ShellPageState extends State<ShellPage> with TickerProviderStateMixin {
               return Positioned(
                 left: 14,
                 right: 14,
-                bottom: safe.bottom + 100,
+                bottom: safe.bottom + (showRail ? 16 : 100),
                 child: PersistenceStatusBanner(store: store, state: state),
               );
             },
@@ -798,22 +816,13 @@ class _ValoraGlassNavigationState extends State<ValoraGlassNavigation> {
     // On a live shader backend the library places its morphing bar itself.
     // In its capture fallback (and in reduced motion), place the plain bar.
     final morph = fullMotion && ui.ImageFilter.isShaderFilterSupported;
-    final labels = [
-      tr('dock.assets'),
-      tr('dock.wishes'),
-      tr('dock.analytics'),
-      tr('dock.settings')
-    ];
-    const icons = [
-      Icons.home_rounded,
-      Icons.shopping_bag_rounded,
-      Icons.pie_chart_rounded,
-      Icons.settings_rounded
-    ];
+    final items = _dockItems();
     final tint = dark ? const Color(0x88252E3B) : const Color(0x90FFFFFF);
     final bar = lge.LiquidGlassTabBar(
       key: const ValueKey('valora.shell.library-tab-bar'),
-      items: [for (final icon in icons) lge.LiquidGlassTabBarItem(icon: icon)],
+      items: [
+        for (final item in items) lge.LiquidGlassTabBarItem(icon: item.icon)
+      ],
       selectedIndex: _dragIndex ?? widget.index,
       onChanged: widget.onChanged,
       width: widget.dockWidth,
@@ -895,12 +904,12 @@ class _ValoraGlassNavigationState extends State<ValoraGlassNavigation> {
             id: 'shell.dock',
             child: Row(
               children: [
-                for (var i = 0; i < labels.length; i++)
+                for (var i = 0; i < items.length; i++)
                   Expanded(
                     child: Semantics(
                       container: true,
                       button: true,
-                      label: labels[i],
+                      label: items[i].label,
                       selected: i == widget.index,
                       onTap: () => widget.onChanged(i),
                       child: const SizedBox.expand(),
@@ -1069,12 +1078,7 @@ class _LiquidDockState extends State<LiquidDock> {
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      _DockItem(Icons.home_rounded, tr('dock.assets')),
-      _DockItem(Icons.shopping_bag_rounded, tr('dock.wishes')),
-      _DockItem(Icons.pie_chart_rounded, tr('dock.analytics')),
-      _DockItem(Icons.settings_rounded, tr('dock.settings')),
-    ];
+    final items = _dockItems();
     final indicatorIndex =
         (_dragging ? (_previewIndex ?? widget.index) : widget.index)
             .clamp(0, 3)
@@ -1599,6 +1603,13 @@ class _DockItem {
   const _DockItem(this.icon, this.label);
 }
 
+List<_DockItem> _dockItems() => [
+      _DockItem(Icons.home_rounded, tr('dock.assets')),
+      _DockItem(Icons.shopping_bag_rounded, tr('dock.wishes')),
+      _DockItem(Icons.pie_chart_rounded, tr('dock.analytics')),
+      _DockItem(Icons.settings_rounded, tr('dock.settings')),
+    ];
+
 class PageFrame extends StatelessWidget {
   final List<Widget> children;
   final EdgeInsets? padding;
@@ -1609,7 +1620,8 @@ class PageFrame extends StatelessWidget {
     return ListView(
       physics:
           const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-      padding: padding ?? const EdgeInsets.fromLTRB(14, 16, 14, 116),
+      padding: padding ??
+          EdgeInsets.fromLTRB(16, 16, 16, valoraPageBottomInset(context)),
       children: children
           .map((child) => ValoraAdaptiveContent(child: child))
           .toList(growable: false),
@@ -1631,8 +1643,8 @@ class SliverPageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final contentPadding =
-        padding ?? const EdgeInsets.fromLTRB(14, 16, 14, 116);
+    final contentPadding = padding ??
+        EdgeInsets.fromLTRB(16, 16, 16, valoraPageBottomInset(context));
     return CustomScrollView(
       key: scrollKey,
       physics:

@@ -22,6 +22,13 @@ bool valoraIsCompact(BuildContext context) =>
 bool valoraIsExpanded(BuildContext context) =>
     valoraWindowClass(context) == ValoraWindowClass.expanded;
 
+bool valoraUsesNavigationRail(BuildContext context) =>
+    valoraIsExpanded(context);
+
+double valoraPageBottomInset(BuildContext context) =>
+    MediaQuery.paddingOf(context).bottom +
+    (valoraUsesNavigationRail(context) ? 24 : 116);
+
 const double kValoraMinimumTouchTarget = 48;
 const double kValoraContentMaxWidth = 840;
 

@@ -74,17 +74,6 @@ class _ValoraMotionTriggerState extends State<ValoraMotionTrigger> {
   }
 }
 
-class _ValoraSharedRouteScope extends InheritedWidget {
-  const _ValoraSharedRouteScope({required super.child});
-
-  static bool contains(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_ValoraSharedRouteScope>() !=
-      null;
-
-  @override
-  bool updateShouldNotify(_ValoraSharedRouteScope oldWidget) => false;
-}
-
 class _ValoraMotionFlightScope extends InheritedWidget {
   const _ValoraMotionFlightScope({required super.child});
 
@@ -244,7 +233,7 @@ Route<T> valoraSharedRoute<T>(BuildContext context, Widget page,
     builder: (_) => PredictiveBackBoundary(
       style: resolved,
       contextualMotion: false,
-      child: _ValoraSharedRouteScope(child: _ValoraBackFocusGuard(child: page)),
+      child: _ValoraBackFocusGuard(child: page),
     ),
   );
 }
@@ -2977,6 +2966,18 @@ class _SmartImportChip extends StatelessWidget {
       );
 }
 
+class ValoraPageTitle extends StatelessWidget {
+  const ValoraPageTitle(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Text(title, style: Theme.of(context).textTheme.displaySmall),
+      );
+}
+
 class ComposeSegmentedTabs extends StatelessWidget {
   final ComposeTab value;
   final ValueChanged<ComposeTab> onChanged;
@@ -2985,53 +2986,23 @@ class ComposeSegmentedTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: ComposeTab.values.map((tab) {
-          final active = tab == value;
-          final label = tab == ComposeTab.asset
-              ? tr('compose.asset')
-              : tr('compose.wish');
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Semantics(
-              button: true,
-              label: label,
-              selected: active,
-              onTap: () => onChanged(tab),
-              child: GestureDetector(
-                onTap: () => onChanged(tab),
-                child: ValoraMinimumTouchTarget(
-                  minWidth: 0,
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      AnimatedContainer(
-                          duration: valoraMotionDuration(
-                              context, const Duration(milliseconds: 180),
-                              reduced: const Duration(milliseconds: 110)),
-                          height: 10,
-                          width: active ? 54 : 0,
-                          decoration: BoxDecoration(
-                              color: kBrand.withOpacity(.95),
-                              borderRadius: BorderRadius.circular(999))),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text(label,
-                            style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.normal,
-                                color: active
-                                    ? (context.isDark ? Colors.white : kText)
-                                    : kMuted.withOpacity(.70))),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList());
+    return SegmentedButton<ComposeTab>(
+      showSelectedIcon: false,
+      selected: {value},
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(64, kValoraMinimumTouchTarget),
+        selectedBackgroundColor: kBrand,
+        selectedForegroundColor: kBrandInk,
+      ),
+      segments: [
+        ButtonSegment(
+            value: ComposeTab.asset, label: Text(tr('compose.asset'))),
+        ButtonSegment(value: ComposeTab.wish, label: Text(tr('compose.wish'))),
+      ],
+      onSelectionChanged: (selected) {
+        if (selected.single != value) onChanged(selected.single);
+      },
+    );
   }
 }
 

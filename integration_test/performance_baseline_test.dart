@@ -245,7 +245,7 @@ Future<void> _scrollHomeModes(WidgetTester tester) async {
     'HomeViewMode.list',
     'HomeViewMode.sticker',
   ]) {
-    final filter = find.byIcon(Icons.keyboard_arrow_down_rounded).first;
+    final filter = find.byTooltip(tr('home.filterTitle')).first;
     if (filter.evaluate().isEmpty) continue;
     await tester.tap(filter);
     await _pumpStable(tester);

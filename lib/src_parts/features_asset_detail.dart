@@ -1068,7 +1068,10 @@ class GridWrap extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       const spacing = 8.0;
-      final columns = c.maxWidth >= 680 ? 4 : 2;
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final minWidth = 144 * scale;
+      final columns =
+          ((c.maxWidth + spacing) / (minWidth + spacing)).floor().clamp(1, 4);
       final width = (c.maxWidth - spacing * (columns - 1)) / columns;
       return Wrap(
           spacing: spacing,
@@ -1114,6 +1117,7 @@ class DetailCell extends StatelessWidget {
             : kBrandStrong;
     return Semantics(
       container: true,
+      excludeSemantics: true,
       label: '$label: $value',
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
@@ -1140,17 +1144,13 @@ class DetailCell extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                 Text(label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         color: kMuted, fontSize: 11.2, height: 1)),
                 const SizedBox(height: 5),
                 Text(value,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontWeight: FontWeight.normal,
-                        fontSize: 13.8,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
                         height: 1.05)),
               ])),
         ]),

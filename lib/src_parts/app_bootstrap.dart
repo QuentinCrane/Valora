@@ -198,7 +198,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
-    scaffoldBackgroundColor: dark ? kBgDark : Colors.white,
+    scaffoldBackgroundColor: dark ? kBgDark : kSoft,
     fontFamily: 'sans-serif',
     fontFamilyFallback: const [
       'SF Pro Text',
@@ -220,10 +220,10 @@ ThemeData buildAppTheme(Brightness brightness) {
   return theme.copyWith(
     textTheme: theme.textTheme.copyWith(
       displaySmall: theme.textTheme.displaySmall?.copyWith(
-          fontSize: 23,
-          fontWeight: FontWeight.normal,
-          letterSpacing: -0.45,
-          height: 1.05),
+          fontSize: 28,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.65,
+          height: 1.15),
       headlineMedium: theme.textTheme.headlineMedium?.copyWith(
           fontSize: 19,
           fontWeight: FontWeight.normal,
@@ -649,7 +649,7 @@ class GradientScaffold extends StatelessWidget {
                     Color(0xFF0A2435),
                     kBgDark
                   ]
-                : const [Colors.white, Colors.white, Colors.white],
+                : const [kSoft, kSoft, kSoft],
             stops: dark ? const [0, .42, .76, 1] : null,
           ),
         ),
