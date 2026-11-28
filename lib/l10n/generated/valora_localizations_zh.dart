@@ -2263,7 +2263,29 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_onboarding_back => '上一页';
 
   @override
-  String get message_onboarding_start => '开始使用';
+  String get message_onboarding_create => '添加第一件资产';
+
+  @override
+  String get message_onboarding_record_title => '从手边的物品开始';
+
+  @override
+  String get message_onboarding_record_desc => '填入物品名称、买入价和购买日期，保存后就能查看日均成本。';
+
+  @override
+  String get message_onboarding_receipt_title => '有小票可以少打几个字';
+
+  @override
+  String get message_onboarding_receipt_desc => '选择票据照片，核对识别出的金额和日期，再填入记录。';
+
+  @override
+  String get message_onboarding_cover_title => '为物品做一张封面';
+
+  @override
+  String get message_onboarding_cover_desc =>
+      '自动抠图可以提取主体。想保留背景时，选相框裁剪，拖动四角调整构图。';
+
+  @override
+  String get message_onboarding_start => '先看看首页';
 
   @override
   String get message_onboarding_pageIndicator => '欢迎引导，共三页';
@@ -2302,7 +2324,7 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
       '一件 8,000 元的手机用了四年，日均成本可能不到 6 元；一件 500 元的配件三天后闲置，反而值得重新审视。';
 
   @override
-  String get message_onboarding_features_title => '四个工作区，各管一段';
+  String get message_onboarding_features_title => '记录你的第一件物品';
 
   @override
   String get message_onboarding_features_assets => '资产';
@@ -2472,7 +2494,7 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_sticker_frameCrop => '白框裁切';
 
   @override
-  String get message_sticker_frameCropDesc => '为主体添加留白和圆角，让封面更像实体贴纸';
+  String get message_sticker_frameCropDesc => '拖动选框移动位置，拖动四角缩放。下方可调节相框宽度和圆角。';
 
   @override
   String get message_sticker_frameStyle => '边框样式';
@@ -6677,7 +6699,29 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_onboarding_back => '上一页';
 
   @override
-  String get message_onboarding_start => '开始使用';
+  String get message_onboarding_create => '添加第一件资产';
+
+  @override
+  String get message_onboarding_record_title => '从手边的物品开始';
+
+  @override
+  String get message_onboarding_record_desc => '填入物品名称、买入价和购买日期，保存后就能查看日均成本。';
+
+  @override
+  String get message_onboarding_receipt_title => '有小票可以少打几个字';
+
+  @override
+  String get message_onboarding_receipt_desc => '选择票据照片，核对识别出的金额和日期，再填入记录。';
+
+  @override
+  String get message_onboarding_cover_title => '为物品做一张封面';
+
+  @override
+  String get message_onboarding_cover_desc =>
+      '自动抠图可以提取主体。想保留背景时，选相框裁剪，拖动四角调整构图。';
+
+  @override
+  String get message_onboarding_start => '先看看首页';
 
   @override
   String get message_onboarding_pageIndicator => '欢迎引导，共三页';
@@ -6716,7 +6760,7 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
       '一件 8,000 元的手机用了四年，日均成本可能不到 6 元；一件 500 元的配件三天后闲置，反而值得重新审视。';
 
   @override
-  String get message_onboarding_features_title => '四个工作区，各管一段';
+  String get message_onboarding_features_title => '记录你的第一件物品';
 
   @override
   String get message_onboarding_features_assets => '资产';
@@ -6886,7 +6930,7 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_sticker_frameCrop => '白框裁切';
 
   @override
-  String get message_sticker_frameCropDesc => '为主体添加留白和圆角，让封面更像实体贴纸';
+  String get message_sticker_frameCropDesc => '拖动选框移动位置，拖动四角缩放。下方可调节相框宽度和圆角。';
 
   @override
   String get message_sticker_frameStyle => '边框样式';
@@ -11094,7 +11138,29 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_onboarding_back => '上一頁';
 
   @override
-  String get message_onboarding_start => '開始使用';
+  String get message_onboarding_create => '新增第一件資產';
+
+  @override
+  String get message_onboarding_record_title => '從手邊的物品開始';
+
+  @override
+  String get message_onboarding_record_desc => '填入物品名稱、買入價和購買日期，儲存後就能查看日均成本。';
+
+  @override
+  String get message_onboarding_receipt_title => '有收據可以少打幾個字';
+
+  @override
+  String get message_onboarding_receipt_desc => '選擇收據照片，核對辨識出的金額和日期，再填入紀錄。';
+
+  @override
+  String get message_onboarding_cover_title => '為物品做一張封面';
+
+  @override
+  String get message_onboarding_cover_desc =>
+      '自動去背可以擷取主體。想保留背景時，選相框裁切，拖動四角調整構圖。';
+
+  @override
+  String get message_onboarding_start => '先看看首頁';
 
   @override
   String get message_onboarding_pageIndicator => '歡迎引導，共三頁';
@@ -11133,7 +11199,7 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
       '一件 8,000 元的手機用了四年，日均成本可能不到 6 元；一件 500 元的配件三天後閒置，反而值得重新審視。';
 
   @override
-  String get message_onboarding_features_title => '四個工作區，各管一段';
+  String get message_onboarding_features_title => '記錄你的第一件物品';
 
   @override
   String get message_onboarding_features_assets => '資產';
@@ -11303,7 +11369,7 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_sticker_frameCrop => '白框裁切';
 
   @override
-  String get message_sticker_frameCropDesc => '為主體新增留白和圓角，讓封面更像實體貼紙';
+  String get message_sticker_frameCropDesc => '拖動選框移動位置，拖動四角縮放。下方可調整相框寬度和圓角。';
 
   @override
   String get message_sticker_frameStyle => '邊框樣式';

@@ -2440,7 +2440,32 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_onboarding_back => 'Back';
 
   @override
-  String get message_onboarding_start => 'Get started';
+  String get message_onboarding_create => 'Add my first asset';
+
+  @override
+  String get message_onboarding_record_title => 'Start with something you own';
+
+  @override
+  String get message_onboarding_record_desc =>
+      'Enter its name, price and purchase date to see its daily cost.';
+
+  @override
+  String get message_onboarding_receipt_title =>
+      'Use a receipt to fill in details';
+
+  @override
+  String get message_onboarding_receipt_desc =>
+      'Choose a receipt photo and check the suggested amount and date.';
+
+  @override
+  String get message_onboarding_cover_title => 'Make a cover from a photo';
+
+  @override
+  String get message_onboarding_cover_desc =>
+      'Use automatic cutout to isolate the subject, or drag the frame corners to keep some background.';
+
+  @override
+  String get message_onboarding_start => 'Explore the home screen';
 
   @override
   String get message_onboarding_pageIndicator => 'Welcome guide, 3 pages';
@@ -2482,8 +2507,7 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
       'A ¥8,000 phone used for four years can average under ¥6 a day; a ¥500 gadget idle after three days is the one worth rethinking.';
 
   @override
-  String get message_onboarding_features_title =>
-      'Four workspaces, each with a job';
+  String get message_onboarding_features_title => 'Record your first item';
 
   @override
   String get message_onboarding_features_assets => 'Assets';
@@ -2666,7 +2690,7 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
 
   @override
   String get message_sticker_frameCropDesc =>
-      'Add padding and rounded corners so the cover feels like a physical sticker';
+      'Drag the frame to move it or drag a corner to resize. Adjust the border and corners below.';
 
   @override
   String get message_sticker_frameStyle => 'Frame style';

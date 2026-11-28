@@ -99,8 +99,8 @@ void main() {
 
     await tester.tap(find.text(tr('onboarding.next')));
     await tester.pumpAndSettle();
-    expect(find.text(tr('onboarding.features.assets')), findsOneWidget);
-    expect(find.text(tr('onboarding.features.analytics')), findsOneWidget);
+    expect(find.text(tr('onboarding.record.title')), findsOneWidget);
+    expect(find.text(tr('onboarding.receipt.title')), findsOneWidget);
     expect(find.text(tr('onboarding.start')), findsOneWidget);
   });
 
@@ -122,6 +122,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text(tr('shell.tutorial.promptTitle')), findsOneWidget);
+  });
+
+  testWidgets('first asset shortcut opens the editor without creating a record',
+      (tester) async {
+    usePhoneSurface(tester);
+    await pumpWelcomeFlow(tester);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text(tr('onboarding.next')));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text(tr('onboarding.create')));
+    await pumpPastWelcomeCompletion(tester);
+    expect(find.byType(ComposePage), findsOneWidget);
+    expect(find.text(tr('shell.tutorial.promptTitle')), findsNothing);
+    expect((jsonDecode(persistedJson) as Map)['assets'], isEmpty);
   });
 
   testWidgets('skipping the flow still marks it seen', (tester) async {

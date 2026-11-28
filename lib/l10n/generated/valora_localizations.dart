@@ -4490,10 +4490,52 @@ abstract class ValoraLocalizations {
   /// **'上一页'**
   String get message_onboarding_back;
 
+  /// No description provided for @message_onboarding_create.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'添加第一件资产'**
+  String get message_onboarding_create;
+
+  /// No description provided for @message_onboarding_record_title.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'从手边的物品开始'**
+  String get message_onboarding_record_title;
+
+  /// No description provided for @message_onboarding_record_desc.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'填入物品名称、买入价和购买日期，保存后就能查看日均成本。'**
+  String get message_onboarding_record_desc;
+
+  /// No description provided for @message_onboarding_receipt_title.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'有小票可以少打几个字'**
+  String get message_onboarding_receipt_title;
+
+  /// No description provided for @message_onboarding_receipt_desc.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'选择票据照片，核对识别出的金额和日期，再填入记录。'**
+  String get message_onboarding_receipt_desc;
+
+  /// No description provided for @message_onboarding_cover_title.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'为物品做一张封面'**
+  String get message_onboarding_cover_title;
+
+  /// No description provided for @message_onboarding_cover_desc.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'自动抠图可以提取主体。想保留背景时，选相框裁剪，拖动四角调整构图。'**
+  String get message_onboarding_cover_desc;
+
   /// No description provided for @message_onboarding_start.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'开始使用'**
+  /// **'先看看首页'**
   String get message_onboarding_start;
 
   /// No description provided for @message_onboarding_pageIndicator.
@@ -4565,7 +4607,7 @@ abstract class ValoraLocalizations {
   /// No description provided for @message_onboarding_features_title.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'四个工作区，各管一段'**
+  /// **'记录你的第一件物品'**
   String get message_onboarding_features_title;
 
   /// No description provided for @message_onboarding_features_assets.
@@ -4901,7 +4943,7 @@ abstract class ValoraLocalizations {
   /// No description provided for @message_sticker_frameCropDesc.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'为主体添加留白和圆角，让封面更像实体贴纸'**
+  /// **'拖动选框移动位置，拖动四角缩放。下方可调节相框宽度和圆角。'**
   String get message_sticker_frameCropDesc;
 
   /// No description provided for @message_sticker_frameStyle.

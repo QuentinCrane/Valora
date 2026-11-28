@@ -29,25 +29,27 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
     final target = next.clamp(0, _pageCount - 1).toInt();
     if (target == _index) return;
     selectionHaptic();
-    _pageController.animateToPage(
-      target,
-      duration: valoraMotionDuration(
-        context,
-        const Duration(milliseconds: 380),
-        reduced: const Duration(milliseconds: 230),
-      ),
-      curve: Curves.easeOutCubic,
-    );
-    setState(() => _index = target);
+    final duration = valoraMotionDuration(
+        context, const Duration(milliseconds: 380),
+        reduced: const Duration(milliseconds: 230));
+    if (duration == Duration.zero) {
+      _pageController.jumpToPage(target);
+    } else {
+      _pageController.animateToPage(target,
+          duration: duration, curve: Curves.easeOutCubic);
+    }
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish({bool createAsset = false}) async {
     if (_finishing) return;
     _finishing = true;
     final store = context.readStore;
+    final navigator = Navigator.of(context);
     await store.updateSettings(store.settings.copyWith(welcomeCompleted: true));
-    // The StoreSelector around MaterialApp rebuilds on the settings change and
-    // swaps this page for ShellPage; nothing else to do here.
+    if (createAsset && navigator.mounted) {
+      navigator.push(
+          softRoute<void>(const ComposePage(initialTab: ComposeTab.asset)));
+    }
   }
 
   @override
@@ -103,6 +105,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                       Expanded(
                         child: Semantics(
                           label: tr('onboarding.pageIndicator'),
+                          value: '${_index + 1} / $_pageCount',
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -143,7 +146,7 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                         _goTo(_index + 1);
                       } else {
                         mediumHaptic();
-                        _finish();
+                        _finish(createAsset: true);
                       }
                     },
                     style: FilledButton.styleFrom(
@@ -154,11 +157,15 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                     child: Text(
                       _index < _pageCount - 1
                           ? tr('onboarding.next')
-                          : tr('onboarding.start'),
+                          : tr('onboarding.create'),
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                   ),
+                  if (_index == _pageCount - 1)
+                    TextButton(
+                        onPressed: () => _finish(),
+                        child: Text(tr('onboarding.start'))),
                 ],
               ),
             ),
@@ -476,28 +483,22 @@ class _OnboardingFeaturesPage extends StatelessWidget {
       Column(
         children: [
           _OnboardingFeatureCard(
-            icon: Icons.home_rounded,
+            icon: Icons.edit_outlined,
             color: const Color(0xFF7CC6F2),
-            title: tr('onboarding.features.assets'),
-            desc: tr('onboarding.features.assetsDesc'),
+            title: tr('onboarding.record.title'),
+            desc: tr('onboarding.record.desc'),
           ),
           _OnboardingFeatureCard(
-            icon: Icons.shopping_bag_rounded,
+            icon: Icons.receipt_long_outlined,
             color: const Color(0xFFFFB27C),
-            title: tr('onboarding.features.wishes'),
-            desc: tr('onboarding.features.wishesDesc'),
+            title: tr('onboarding.receipt.title'),
+            desc: tr('onboarding.receipt.desc'),
           ),
           _OnboardingFeatureCard(
-            icon: Icons.pie_chart_rounded,
+            icon: Icons.crop_rounded,
             color: const Color(0xFF9F8FF4),
-            title: tr('onboarding.features.analytics'),
-            desc: tr('onboarding.features.analyticsDesc'),
-          ),
-          _OnboardingFeatureCard(
-            icon: Icons.settings_rounded,
-            color: const Color(0xFF7ED49A),
-            title: tr('onboarding.features.settings'),
-            desc: tr('onboarding.features.settingsDesc'),
+            title: tr('onboarding.cover.title'),
+            desc: tr('onboarding.cover.desc'),
           ),
         ]
             .map((card) => Padding(
