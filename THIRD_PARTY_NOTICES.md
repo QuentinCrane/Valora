@@ -56,7 +56,7 @@ SOFTWARE.
 ## intl
 
 - Package: `intl`
-- Version used by Valora: `0.20.2`
+- Version used by Valora: `0.20.3`
 - Package page: https://pub.dev/packages/intl
 - Purpose in Valora: locale-aware date, number, and currency formatting.
 - License: BSD 3-Clause
