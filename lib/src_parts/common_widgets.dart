@@ -847,17 +847,32 @@ class ValoraGlassSceneBackground extends StatelessWidget {
 /// tint. Keeping the two in lockstep avoids the muddy, low-contrast look that
 /// a blur-only control would create.
 double liquidGlassBlurSigma(BuildContext context) => lerpDouble(
-      .70,
-      2.35,
+      1.5,
+      5.0,
       context.store.settings.liquidGlassSoftness,
     )!;
 
-Color liquidGlassTint(BuildContext context) {
+const _glassRim = lge.LiquidGlassLight.specular(
+    thickness: 2.4, angle: 132, intensity: 1.32, sharpness: .72);
+
+lge.LiquidGlassStyle valoraFloatingGlass(BuildContext context,
+    {double press = 0}) {
   final softness = context.store.settings.liquidGlassSoftness;
-  final opacity = context.isDark
-      ? lerpDouble(.028, .090, softness)!
-      : lerpDouble(.040, .130, softness)!;
-  return Colors.white.withOpacity(opacity);
+  final light = Colors.white.withValues(alpha: lerpDouble(.18, .42, softness)!);
+  final dark = const Color(0xFF15171C)
+      .withValues(alpha: lerpDouble(.30, .55, softness)!);
+  return lge.LiquidGlassStyle(
+    shape: const lge.LiquidGlassShape.continuousRoundedRectangle(
+        cornerRadius: 999),
+    refractionIndex: 1.13 + .04 * press,
+    refractionWidth: 12 + 2 * press,
+    magnification: 1 + .012 * press,
+    specular: _glassRim,
+    dispersion: .12,
+    saturation: 1.08,
+    blur: liquidGlassBlurSigma(context),
+    color: context.isDark ? dark : light,
+  );
 }
 
 double liquidGlassCapturePixelRatio(BuildContext context,
@@ -912,7 +927,8 @@ bool valoraUseSceneLiquidGlass(BuildContext context) {
   if (context.dependOnInheritedWidgetOfExactType<AppScope>() == null) {
     return false;
   }
-  return context.store.settings.glassEffectMode == GlassEffectMode.liquid &&
+  return !MediaQuery.highContrastOf(context) &&
+      context.store.settings.glassEffectMode == GlassEffectMode.liquid &&
       valoraMotionTier(context) != ValoraMotionTier.off;
 }
 
@@ -1013,8 +1029,8 @@ class ValoraLiquidGlassSurface extends StatelessWidget {
                 radius: effectiveRadius,
                 tintOpacity: tintOpacity,
                 blur: math.max(1.0, blurSigma * 4),
-                refractionIndex: 1 + distortion * .22,
-                refractionWidth: distortionWidth,
+                refractionIndex: 1 + distortion,
+                refractionWidth: math.min(distortionWidth, h * .22),
                 magnification: magnification,
                 // Small controls inside scrolling content use the library's
                 // lightweight surface to avoid a shader for every row.
@@ -1041,8 +1057,8 @@ class ValoraGlassMaterial extends StatelessWidget {
       required this.radius,
       this.tintOpacity = .18,
       this.blur = 3,
-      this.refractionIndex = 1.02,
-      this.refractionWidth = 24,
+      this.refractionIndex = 1.12,
+      this.refractionWidth = 12,
       this.magnification = 1,
       this.lite = false,
       this.tint});
@@ -1064,8 +1080,7 @@ class ValoraGlassMaterial extends StatelessWidget {
         (context.isDark
             ? const Color(0xFF202938).withOpacity(.30 + tintOpacity * .25)
             : Colors.white.withOpacity(.24 + tintOpacity * .4));
-    const light = lge.LiquidGlassLight.specular(
-        thickness: 5, angle: 132, intensity: 1.0, sharpness: .35);
+    const light = _glassRim;
     if (lite) {
       return lge.LiquidGlassLite(
           shape: shape,

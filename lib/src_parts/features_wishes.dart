@@ -94,25 +94,7 @@ class _ComposePageState extends State<ComposePage> {
             left: 12 - (w - kValoraMinimumTouchTarget) / 2,
             top: safe.top + 10 - (h - kValoraMinimumTouchTarget) / 2),
       ),
-      style: lge.LiquidGlassStyle(
-        shape: const lge.LiquidGlassShape.roundedRectangle(cornerRadius: 999),
-        specular: lge.LiquidGlassLight.specular(
-            thickness: (1.35 + .24 * spring) * 5.4,
-            intensity: 1.35 + .28 * spring,
-            angle: 132,
-            sharpness: 0),
-        glow: lge.LiquidGlassLight.glow(
-            thickness: (1.35 + .24 * spring) * 29.4,
-            intensity: 1.06 + .18 * spring,
-            angle: 222),
-        blur: liquidGlassBlurSigma(context),
-        refractionIndex: 1.0 + (.086 + .022 * spring) * .22,
-        refractionWidth: 30 + 6 * spring,
-        magnification: 1.038 + .024 * spring,
-        dispersion: (.00048 + .00012 * spring) * 660,
-        saturation: 1.055,
-        color: liquidGlassTint(context),
-      ),
+      style: valoraFloatingGlass(context, press: spring),
       child: cancelContent,
     );
   }
@@ -129,25 +111,7 @@ class _ComposePageState extends State<ComposePage> {
         alignment: Alignment.bottomCenter,
         margin: EdgeInsets.only(bottom: 18 + safe.bottom - (h - 58.0) / 2),
       ),
-      style: lge.LiquidGlassStyle(
-        shape: const lge.LiquidGlassShape.roundedRectangle(cornerRadius: 999),
-        specular: lge.LiquidGlassLight.specular(
-            thickness: (1.65 + .30 * spring) * 5.4,
-            intensity: 1.55 + .34 * spring,
-            angle: 132,
-            sharpness: 0),
-        glow: lge.LiquidGlassLight.glow(
-            thickness: (1.65 + .30 * spring) * 29.4,
-            intensity: 1.08 + .22 * spring,
-            angle: 222),
-        blur: liquidGlassBlurSigma(context),
-        refractionIndex: 1.0 + (.096 + .026 * spring) * .22,
-        refractionWidth: 32 + 7 * spring,
-        magnification: 1.044 + .030 * spring,
-        dispersion: (.00052 + .00014 * spring) * 660,
-        saturation: 1.055,
-        color: liquidGlassTint(context),
-      ),
+      style: valoraFloatingGlass(context, press: spring),
       child: saveContent,
     );
   }
@@ -1492,25 +1456,7 @@ class _WishEditorPageState extends State<WishEditorPage> {
         margin:
             EdgeInsets.only(bottom: 16 + media.padding.bottom - (h - 58.0) / 2),
       ),
-      style: lge.LiquidGlassStyle(
-        shape: const lge.LiquidGlassShape.roundedRectangle(cornerRadius: 999),
-        specular: lge.LiquidGlassLight.specular(
-            thickness: (1.65 + .30 * spring) * 5.4,
-            intensity: 1.55 + .34 * spring,
-            angle: 132,
-            sharpness: 0),
-        glow: lge.LiquidGlassLight.glow(
-            thickness: (1.65 + .30 * spring) * 29.4,
-            intensity: 1.08 + .22 * spring,
-            angle: 222),
-        blur: liquidGlassBlurSigma(context),
-        refractionIndex: 1.0 + (.096 + .026 * spring) * .22,
-        refractionWidth: 32 + 7 * spring,
-        magnification: 1.044 + .030 * spring,
-        dispersion: (.00052 + .00014 * spring) * 660,
-        saturation: 1.055,
-        color: liquidGlassTint(context),
-      ),
+      style: valoraFloatingGlass(context, press: spring),
       child: saveContent,
     );
   }

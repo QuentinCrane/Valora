@@ -820,7 +820,16 @@ class _ValoraGlassNavigationState extends State<ValoraGlassNavigation> {
     // In its capture fallback (and in reduced motion), place the plain bar.
     final morph = fullMotion && ui.ImageFilter.isShaderFilterSupported;
     final items = _dockItems();
-    final tint = dark ? const Color(0x88252E3B) : const Color(0x90FFFFFF);
+    final glass = valoraFloatingGlass(context);
+    final adaptive = lge.LiquidGlassAdaptivity(
+      glassColorOnLight: Colors.white.withValues(
+          alpha: .28 + .20 * context.store.settings.liquidGlassSoftness),
+      glassColorOnDark: const Color(0xFF15171C).withValues(
+          alpha: .44 + .14 * context.store.settings.liquidGlassSoftness),
+      darkBelow: .43,
+      lightAbove: .60,
+      continuousGlassColor: true,
+    );
     final bar = lge.LiquidGlassTabBar(
       key: const ValueKey('valora.shell.library-tab-bar'),
       items: [
@@ -840,19 +849,7 @@ class _ValoraGlassNavigationState extends State<ValoraGlassNavigation> {
         iconSize: 23,
         underGlassIconSize: 27,
       ),
-      style: lge.LiquidGlassStyle(
-        shape: const lge.LiquidGlassShape.continuousRoundedRectangle(
-            cornerRadius: 999),
-        color: tint,
-        blur: liquidGlassBlurSigma(context),
-        refractionIndex: 1.025,
-        refractionWidth: 32,
-        saturation: 1.08,
-        specular: const lge.LiquidGlassLight.specular(
-            thickness: 6, angle: 132, intensity: 1.2, sharpness: .35),
-        glow: const lge.LiquidGlassLight.glow(
-            thickness: 18, angle: 222, intensity: .65),
-      ),
+      style: glass.copyWith(adaptivity: adaptive),
       pillStyle: lge.LiquidGlassTabPillStyle(
         mode:
             morph ? lge.LiquidGlassPillMode.both : lge.LiquidGlassPillMode.none,
@@ -866,10 +863,9 @@ class _ValoraGlassNavigationState extends State<ValoraGlassNavigation> {
               cornerRadius: 999),
           color: dark ? const Color(0x1FFFFFFF) : const Color(0x30FFFFFF),
           blur: 1.5,
-          refractionIndex: 1.035,
-          refractionWidth: 22,
-          specular:
-              const lge.LiquidGlassLight.specular(thickness: 5, angle: 132),
+          refractionIndex: 1.18,
+          refractionWidth: 9,
+          specular: _glassRim,
         ),
       ),
     );
@@ -943,14 +939,7 @@ class _ValoraGlassNavigationState extends State<ValoraGlassNavigation> {
                 touch: fullMotion
                     ? const lge.LiquidGlassTouch.flexing(lge.LiquidGlassFlex())
                     : null,
-                style: lge.LiquidGlassStyle(
-                  color: tint,
-                  blur: liquidGlassBlurSigma(context),
-                  refractionIndex: 1.025,
-                  refractionWidth: 26,
-                  specular: const lge.LiquidGlassLight.specular(
-                      thickness: 6, angle: 132),
-                ),
+                style: glass.copyWith(adaptivity: adaptive),
               ),
             )),
           ),

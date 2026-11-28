@@ -127,25 +127,7 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
         margin:
             EdgeInsets.only(bottom: 16 + media.padding.bottom - (h - 58.0) / 2),
       ),
-      style: lge.LiquidGlassStyle(
-        shape: const lge.LiquidGlassShape.roundedRectangle(cornerRadius: 999),
-        specular: lge.LiquidGlassLight.specular(
-            thickness: (1.65 + .30 * spring) * 5.4,
-            intensity: 1.55 + .34 * spring,
-            angle: 132,
-            sharpness: 0),
-        glow: lge.LiquidGlassLight.glow(
-            thickness: (1.65 + .30 * spring) * 29.4,
-            intensity: 1.08 + .22 * spring,
-            angle: 222),
-        blur: liquidGlassBlurSigma(context),
-        refractionIndex: 1.0 + (.096 + .026 * spring) * .22,
-        refractionWidth: 32 + 7 * spring,
-        magnification: 1.044 + .030 * spring,
-        dispersion: (.00052 + .00014 * spring) * 660,
-        saturation: 1.055,
-        color: liquidGlassTint(context),
-      ),
+      style: valoraFloatingGlass(context, press: spring),
       child: saveContent,
     );
   }

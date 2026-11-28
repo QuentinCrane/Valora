@@ -332,23 +332,7 @@ class AssetDetailPage extends StatelessWidget {
         height: height,
         position:
             lge.LiquidGlassAlignPosition(alignment: alignment, margin: margin),
-        style: lge.LiquidGlassStyle(
-          shape: const lge.LiquidGlassShape.roundedRectangle(cornerRadius: 999),
-          specular: lge.LiquidGlassLight.specular(
-              thickness: (1.35) * 5.4,
-              intensity: 1.52,
-              angle: 132,
-              sharpness: 0),
-          glow: lge.LiquidGlassLight.glow(
-              thickness: (1.35) * 29.4, intensity: 1.08, angle: 222),
-          blur: liquidGlassBlurSigma(context),
-          refractionIndex: 1.0 + (.088) * .22,
-          refractionWidth: 28,
-          magnification: 1.040,
-          dispersion: (.00050) * 660,
-          saturation: 1.055,
-          color: liquidGlassTint(context),
-        ),
+        style: valoraFloatingGlass(context),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
