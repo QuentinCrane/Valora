@@ -45,6 +45,12 @@
     <string name="widget_snapshot_meta_format">%1$d wishes · Open asset timeline</string>
     <string name="widget_mini_daily_format">Daily\n%1$s%2$s</string>
     <string name="notification_default_title">Valora Reminder</string>
+    <string name="notification_bulk_title">%1$d reminders</string>
+    <string name="notification_bulk_more">%1$d more</string>
+    <string name="notification_bulk_back">Back</string>
+    <string name="notification_bulk_open_app">Open app</string>
+    <string name="notification_bulk_loading">Loading reminders</string>
+    <string name="notification_bulk_unavailable">Reminder details are unavailable</string>
     <string name="notification_default_text">Time to review your assets</string>
     <string name="notification_channel_name">Valora asset reminders</string>
     <string name="notification_channel_desc">Due-date, health, and review reminders</string>
@@ -58,6 +64,7 @@
     <string name="archive_restore_read_failed">Unable to read ZIP file</string>
     <string name="archive_restore_no_json">No restorable JSON was found in this ZIP. Supported names include backup/valora_backup.json, backup/zhipu_backup.json, and common *_backup.json files. Please choose a complete backup exported by Valora</string>
     <string name="archive_restore_read_ok">Complete backup loaded</string>
+    <string name="archive_restore_media_invalid">Images are missing or cannot be matched reliably. Use a complete backup, or import its JSON to restore text data only.</string>
     <string name="sticker_label_subject">Subject %1$d</string>
     <string name="sticker_label_fallback">Fallback</string>
     <string name="sticker_label_extra_fallback">Extra fallback</string>

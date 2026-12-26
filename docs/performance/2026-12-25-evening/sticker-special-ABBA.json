@@ -1,0 +1,606 @@
+[
+  {
+    "run": 1,
+    "phase": "before",
+    "processId": "13601",
+    "samples": [
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 400,
+        "h": 300,
+        "mode": "none",
+        "timesUs": [
+          276803,
+          251007,
+          223419,
+          208105,
+          194026
+        ],
+        "rss": [
+          217993216,
+          227291136,
+          223768576,
+          226635776,
+          225677312
+        ],
+        "maxRss": 233476096,
+        "hash": "c4be02a59e301e311b52c23184183883cc15e7a10d196e063cd570125257d729",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "none",
+        "timesUs": [
+          352505,
+          352864,
+          337161,
+          347340,
+          338604
+        ],
+        "rss": [
+          228503552,
+          215642112,
+          215359488,
+          215474176,
+          216051712
+        ],
+        "maxRss": 245436416,
+        "hash": "ea7a6bdd109e1f6231dacca0e13fdb1af24ea12c6071359d2abc59ebdb49acf2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "erase",
+        "timesUs": [
+          339477,
+          344097,
+          347304,
+          338733,
+          335731
+        ],
+        "rss": [
+          218898432,
+          222556160,
+          226861056,
+          226906112,
+          219578368
+        ],
+        "maxRss": 245436416,
+        "hash": "b97c93c08569a305d3611b795c75b374ee5d52a1c6d8c236fbbbc3be66a1b075",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "none",
+        "timesUs": [
+          548550,
+          539095,
+          542800,
+          535365,
+          562004
+        ],
+        "rss": [
+          222265344,
+          221892608,
+          221945856,
+          222105600,
+          222167040
+        ],
+        "maxRss": 255918080,
+        "hash": "d282deedbf2434b9b2b4416b559c8507b3ebef6fda07d5deaea36476d4f795b2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "erase",
+        "timesUs": [
+          547008,
+          530670,
+          491722,
+          483672,
+          490329
+        ],
+        "rss": [
+          238977024,
+          221736960,
+          237527040,
+          222310400,
+          222101504
+        ],
+        "maxRss": 255918080,
+        "hash": "800b0d9c3c1fa15b7a260067ead757fd8c2c23fb571b0e19531b65c8f332ff3d",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "restore",
+        "timesUs": [
+          556567,
+          552724,
+          551310,
+          543571,
+          546264
+        ],
+        "rss": [
+          224182272,
+          222744576,
+          222871552,
+          222646272,
+          229109760
+        ],
+        "maxRss": 255918080,
+        "hash": "d7df41ee12716e6f1e3931dc5efb540caea9b14ebf60e7d2be77470cc7ecb21d",
+        "group": "STICKER"
+      }
+    ]
+  },
+  {
+    "run": 2,
+    "phase": "after",
+    "processId": "13798",
+    "samples": [
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 400,
+        "h": 300,
+        "mode": "none",
+        "timesUs": [
+          272805,
+          242499,
+          211702,
+          219513,
+          199554
+        ],
+        "rss": [
+          218017792,
+          230727680,
+          222904320,
+          226447360,
+          225112064
+        ],
+        "maxRss": 232734720,
+        "hash": "c4be02a59e301e311b52c23184183883cc15e7a10d196e063cd570125257d729",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "none",
+        "timesUs": [
+          344900,
+          340549,
+          343080,
+          344940,
+          358813
+        ],
+        "rss": [
+          228249600,
+          217149440,
+          217174016,
+          214683648,
+          215244800
+        ],
+        "maxRss": 239992832,
+        "hash": "ea7a6bdd109e1f6231dacca0e13fdb1af24ea12c6071359d2abc59ebdb49acf2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "erase",
+        "timesUs": [
+          347126,
+          337683,
+          329108,
+          328259,
+          332341
+        ],
+        "rss": [
+          218099712,
+          219013120,
+          218566656,
+          218697728,
+          219226112
+        ],
+        "maxRss": 239992832,
+        "hash": "b97c93c08569a305d3611b795c75b374ee5d52a1c6d8c236fbbbc3be66a1b075",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "none",
+        "timesUs": [
+          543728,
+          532602,
+          531674,
+          557484,
+          548493
+        ],
+        "rss": [
+          222027776,
+          221696000,
+          221712384,
+          221888512,
+          221474816
+        ],
+        "maxRss": 247353344,
+        "hash": "d282deedbf2434b9b2b4416b559c8507b3ebef6fda07d5deaea36476d4f795b2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "erase",
+        "timesUs": [
+          516377,
+          498829,
+          456375,
+          451864,
+          458878
+        ],
+        "rss": [
+          223129600,
+          221642752,
+          222208000,
+          221798400,
+          221925376
+        ],
+        "maxRss": 250032128,
+        "hash": "800b0d9c3c1fa15b7a260067ead757fd8c2c23fb571b0e19531b65c8f332ff3d",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "restore",
+        "timesUs": [
+          521049,
+          532030,
+          533210,
+          534696,
+          525636
+        ],
+        "rss": [
+          235954176,
+          235442176,
+          234356736,
+          235499520,
+          234610688
+        ],
+        "maxRss": 251977728,
+        "hash": "d7df41ee12716e6f1e3931dc5efb540caea9b14ebf60e7d2be77470cc7ecb21d",
+        "group": "STICKER"
+      }
+    ]
+  },
+  {
+    "run": 3,
+    "phase": "after",
+    "processId": "13975",
+    "samples": [
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 400,
+        "h": 300,
+        "mode": "none",
+        "timesUs": [
+          274540,
+          218495,
+          196922,
+          204664,
+          204102
+        ],
+        "rss": [
+          223494144,
+          221351936,
+          223580160,
+          227184640,
+          225792000
+        ],
+        "maxRss": 233472000,
+        "hash": "c4be02a59e301e311b52c23184183883cc15e7a10d196e063cd570125257d729",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "none",
+        "timesUs": [
+          341327,
+          332654,
+          336652,
+          345248,
+          347661
+        ],
+        "rss": [
+          228126720,
+          216805376,
+          215347200,
+          214953984,
+          215040000
+        ],
+        "maxRss": 243703808,
+        "hash": "ea7a6bdd109e1f6231dacca0e13fdb1af24ea12c6071359d2abc59ebdb49acf2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "erase",
+        "timesUs": [
+          332778,
+          328515,
+          330006,
+          336269,
+          327545
+        ],
+        "rss": [
+          218451968,
+          218390528,
+          218992640,
+          218034176,
+          218095616
+        ],
+        "maxRss": 243703808,
+        "hash": "b97c93c08569a305d3611b795c75b374ee5d52a1c6d8c236fbbbc3be66a1b075",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "none",
+        "timesUs": [
+          530811,
+          521313,
+          519880,
+          518402,
+          528257
+        ],
+        "rss": [
+          221306880,
+          220921856,
+          220979200,
+          221106176,
+          225112064
+        ],
+        "maxRss": 250712064,
+        "hash": "d282deedbf2434b9b2b4416b559c8507b3ebef6fda07d5deaea36476d4f795b2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "erase",
+        "timesUs": [
+          459077,
+          459897,
+          454318,
+          477836,
+          510753
+        ],
+        "rss": [
+          223547392,
+          221458432,
+          221986816,
+          222568448,
+          221700096
+        ],
+        "maxRss": 250712064,
+        "hash": "800b0d9c3c1fa15b7a260067ead757fd8c2c23fb571b0e19531b65c8f332ff3d",
+        "group": "STICKER"
+      },
+      {
+        "phase": "after",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "restore",
+        "timesUs": [
+          524061,
+          546577,
+          520699,
+          515731,
+          479001
+        ],
+        "rss": [
+          236236800,
+          235819008,
+          234688512,
+          239841280,
+          234852352
+        ],
+        "maxRss": 252461056,
+        "hash": "d7df41ee12716e6f1e3931dc5efb540caea9b14ebf60e7d2be77470cc7ecb21d",
+        "group": "STICKER"
+      }
+    ]
+  },
+  {
+    "run": 4,
+    "phase": "before",
+    "processId": "14149",
+    "samples": [
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 400,
+        "h": 300,
+        "mode": "none",
+        "timesUs": [
+          248570,
+          205266,
+          190294,
+          206659,
+          206817
+        ],
+        "rss": [
+          224346112,
+          221589504,
+          224301056,
+          226701312,
+          225939456
+        ],
+        "maxRss": 233725952,
+        "hash": "c4be02a59e301e311b52c23184183883cc15e7a10d196e063cd570125257d729",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "none",
+        "timesUs": [
+          352062,
+          351123,
+          342303,
+          341941,
+          347325
+        ],
+        "rss": [
+          227631104,
+          214364160,
+          218144768,
+          215121920,
+          215703552
+        ],
+        "maxRss": 244875264,
+        "hash": "ea7a6bdd109e1f6231dacca0e13fdb1af24ea12c6071359d2abc59ebdb49acf2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1024,
+        "h": 768,
+        "mode": "erase",
+        "timesUs": [
+          341344,
+          333603,
+          340384,
+          341380,
+          339115
+        ],
+        "rss": [
+          218640384,
+          227037184,
+          218066944,
+          218193920,
+          218734592
+        ],
+        "maxRss": 244875264,
+        "hash": "b97c93c08569a305d3611b795c75b374ee5d52a1c6d8c236fbbbc3be66a1b075",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "none",
+        "timesUs": [
+          543926,
+          537393,
+          535177,
+          536969,
+          550930
+        ],
+        "rss": [
+          221515776,
+          221118464,
+          221126656,
+          221319168,
+          221372416
+        ],
+        "maxRss": 250429440,
+        "hash": "d282deedbf2434b9b2b4416b559c8507b3ebef6fda07d5deaea36476d4f795b2",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "erase",
+        "timesUs": [
+          537218,
+          478926,
+          495668,
+          476418,
+          550350
+        ],
+        "rss": [
+          222560256,
+          221093888,
+          227971072,
+          227577856,
+          231981056
+        ],
+        "maxRss": 250429440,
+        "hash": "800b0d9c3c1fa15b7a260067ead757fd8c2c23fb571b0e19531b65c8f332ff3d",
+        "group": "STICKER"
+      },
+      {
+        "phase": "before",
+        "scenario": "render",
+        "w": 1800,
+        "h": 1200,
+        "mode": "restore",
+        "timesUs": [
+          544328,
+          551433,
+          549246,
+          539454,
+          490581
+        ],
+        "rss": [
+          239128576,
+          228249600,
+          228118528,
+          221933568,
+          222035968
+        ],
+        "maxRss": 254464000,
+        "hash": "d7df41ee12716e6f1e3931dc5efb540caea9b14ebf60e7d2be77470cc7ecb21d",
+        "group": "STICKER"
+      }
+    ]
+  }
+]

@@ -6,7 +6,7 @@
 
 建议准备：
 
-- Flutter stable，Dart SDK 满足 `>=3.3.0 <4.0.0`
+- Flutter 3.50.1 stable，Dart SDK 满足 `>=3.13.0 <4.0.0`
 - Android Studio 或 Android SDK Command-line Tools
 - JDK 17
 - 一台 Android 真机或模拟器

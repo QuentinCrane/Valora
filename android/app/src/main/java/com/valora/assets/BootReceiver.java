@@ -14,7 +14,8 @@ public class BootReceiver extends BroadcastReceiver {
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            ReminderScheduler.sync(context.getApplicationContext());
+            Context application = context.getApplicationContext();
+            ReminderBroadcastWork.dispatch(this, () -> ReminderScheduler.sync(application));
         }
     }
 }

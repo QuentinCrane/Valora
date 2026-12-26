@@ -56,6 +56,7 @@ class AssetValidationInput {
   final DateTime? soldAt;
   final double? soldPrice;
   final DateTime? expiresAt;
+  final int? remindBeforeDays;
   final List<AddonInput> addons;
 
   const AssetValidationInput({
@@ -69,8 +70,35 @@ class AssetValidationInput {
     required this.soldAt,
     required this.soldPrice,
     required this.expiresAt,
+    this.remindBeforeDays,
     required this.addons,
   });
+}
+
+/// Returns 09:00 on the local calendar day before expiry, or null if the
+/// requested date cannot be represented by DateTime.
+DateTime? expiryReminderAt(DateTime expiry, int daysBefore) {
+  const maxEpochMilliseconds = 8640000000000000;
+  const maxCalendarSpanDays = 200000000;
+  if (daysBefore < 0 || daysBefore > maxCalendarSpanDays) return null;
+  try {
+    final expiryDay = DateTime.utc(expiry.year, expiry.month, expiry.day);
+    final targetMilliseconds =
+        expiryDay.millisecondsSinceEpoch -
+        daysBefore * Duration.millisecondsPerDay;
+    if (targetMilliseconds < -maxEpochMilliseconds ||
+        targetMilliseconds > maxEpochMilliseconds)
+      return null;
+    final targetDay = DateTime.fromMillisecondsSinceEpoch(
+      targetMilliseconds,
+      isUtc: true,
+    );
+    // Persisted date-only fields use four-digit years.
+    if (targetDay.year < 0 || targetDay.year > 9999) return null;
+    return DateTime(targetDay.year, targetDay.month, targetDay.day, 9);
+  } on ArgumentError {
+    return null;
+  }
 }
 
 class WishValidationInput {
@@ -124,8 +152,19 @@ class DomainValidators {
     );
     if (input.expiresAt != null &&
         _day(input.expiresAt!).isBefore(_day(input.purchaseDate))) {
-      issues
-          .add(const DomainIssue('validation.dateBeforePurchase', 'expiresAt'));
+      issues.add(
+        const DomainIssue('validation.dateBeforePurchase', 'expiresAt'),
+      );
+    }
+    final remindDays = input.remindBeforeDays;
+    if (remindDays != null &&
+        (remindDays < 0 ||
+            remindDays > 200000000 ||
+            (input.expiresAt != null &&
+                expiryReminderAt(input.expiresAt!, remindDays) == null))) {
+      issues.add(
+        const DomainIssue('validation.reminderDaysInvalid', 'remindBeforeDays'),
+      );
     }
     _addons(input.addons, input.purchaseDate, issues, today: today);
     return DomainValidationResult(List.unmodifiable(issues));
@@ -150,17 +189,20 @@ class DomainValidators {
     _money(input.amount, 'amount', issues);
     if (input.assetIds.isEmpty) {
       issues.add(
-          const DomainIssue('validation.recoveryAssetRequired', 'assetIds'));
+        const DomainIssue('validation.recoveryAssetRequired', 'assetIds'),
+      );
     }
     final date = _day(input.date);
     final purchase = _day(input.purchaseDate);
     if (date.isBefore(purchase)) {
       issues.add(
-          const DomainIssue('validation.recoveryDateOutsideLifecycle', 'date'));
+        const DomainIssue('validation.recoveryDateOutsideLifecycle', 'date'),
+      );
     }
     if (input.lifecycleEnd != null && date.isAfter(_day(input.lifecycleEnd!))) {
       issues.add(
-          const DomainIssue('validation.recoveryDateOutsideLifecycle', 'date'));
+        const DomainIssue('validation.recoveryDateOutsideLifecycle', 'date'),
+      );
     }
     if (date.isAfter(_day(today ?? DateTime.now()))) {
       issues.add(const DomainIssue('validation.lifecycleDateFuture', 'date'));
@@ -182,11 +224,13 @@ class DomainValidators {
       if (parentPurchaseDate != null &&
           _day(input.purchaseDate!).isBefore(_day(parentPurchaseDate))) {
         issues.add(
-            const DomainIssue('validation.dateBeforePurchase', 'purchaseDate'));
+          const DomainIssue('validation.dateBeforePurchase', 'purchaseDate'),
+        );
       }
       if (_day(input.purchaseDate!).isAfter(_day(today ?? DateTime.now()))) {
         issues.add(
-            const DomainIssue('validation.purchaseDateFuture', 'purchaseDate'));
+          const DomainIssue('validation.purchaseDateFuture', 'purchaseDate'),
+        );
       }
     }
     return DomainValidationResult(List.unmodifiable(issues));
@@ -222,7 +266,8 @@ class DomainValidators {
   }) {
     if (_day(value).isAfter(_day(today ?? DateTime.now()))) {
       issues.add(
-          const DomainIssue('validation.purchaseDateFuture', 'purchaseDate'));
+        const DomainIssue('validation.purchaseDateFuture', 'purchaseDate'),
+      );
     }
   }
 
@@ -238,7 +283,8 @@ class DomainValidators {
   }) {
     if (isRetired && retiredAt == null) {
       issues.add(
-          const DomainIssue('validation.retiredDateRequired', 'retiredAt'));
+        const DomainIssue('validation.retiredDateRequired', 'retiredAt'),
+      );
     }
     if (isSold && soldAt == null) {
       issues.add(const DomainIssue('validation.soldDateRequired', 'soldAt'));
@@ -248,7 +294,8 @@ class DomainValidators {
     // carry a stale recovery amount from an older edit or import.
     if (!isSold && soldPrice != null) {
       issues.add(
-          const DomainIssue('validation.soldPriceOnlyForSold', 'soldPrice'));
+        const DomainIssue('validation.soldPriceOnlyForSold', 'soldPrice'),
+      );
     }
     if (soldPrice != null) _money(soldPrice, 'soldPrice', issues);
     for (final entry in <String, DateTime?>{
@@ -258,12 +305,14 @@ class DomainValidators {
       final date = entry.value;
       if (date == null) continue;
       if (_day(date).isBefore(_day(purchaseDate))) {
-        issues.add(const DomainIssue(
-            'validation.dateBeforePurchase', 'lifecycleDate'));
+        issues.add(
+          const DomainIssue('validation.dateBeforePurchase', 'lifecycleDate'),
+        );
       }
       if (_day(date).isAfter(_day(today ?? DateTime.now()))) {
-        issues.add(const DomainIssue(
-            'validation.lifecycleDateFuture', 'lifecycleDate'));
+        issues.add(
+          const DomainIssue('validation.lifecycleDateFuture', 'lifecycleDate'),
+        );
       }
     }
   }

@@ -1,10 +1,10 @@
 name: valora_assets
-version: 0.80.3+83
+version: 0.81.2+86
 publish_to: 'none'
-description: Release-candidate polished clean-room Flutter Android app for Valora personal asset lifecycle management.
+description: Flutter Android app for Valora personal asset lifecycle management.
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: '>=3.13.0 <4.0.0'
   flutter: '>=3.50.1'
 
 dependencies:

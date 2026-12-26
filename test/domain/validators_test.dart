@@ -133,8 +133,10 @@ void main() {
     );
 
     expect(soldWithoutPrice.isValid, isTrue);
-    expect(stalePrice.issues.map((issue) => issue.key),
-        contains('validation.soldPriceOnlyForSold'));
+    expect(
+      stalePrice.issues.map((issue) => issue.key),
+      contains('validation.soldPriceOnlyForSold'),
+    );
   });
 
   test('keeps recovery records inside the referenced asset lifecycle', () {
@@ -175,9 +177,7 @@ void main() {
 
   test('throws a structured exception for repository callers', () {
     expect(
-      () => throw DomainValidationException(
-        DomainValidators.label('').issues,
-      ),
+      () => throw DomainValidationException(DomainValidators.label('').issues),
       throwsA(
         isA<DomainValidationException>().having(
           (error) => error.firstIssue.key,

@@ -13,26 +13,26 @@ void main() {
     persistedJson = '';
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(storageChannel, (call) async {
-      switch (call.method) {
-        case 'saveJson':
-          if (failWrites) {
-            throw PlatformException(code: 'write_failed');
+          switch (call.method) {
+            case 'saveJson':
+              if (failWrites) {
+                throw PlatformException(code: 'write_failed');
+              }
+              persistedJson =
+                  (call.arguments as Map<Object?, Object?>)['json'] as String;
+              return true;
+            case 'loadJson':
+              return {
+                'status': persistedJson.trim().isEmpty ? 'empty' : 'success',
+                'json': persistedJson,
+                if (persistedJson.trim().isNotEmpty)
+                  'lastValidatedJson': persistedJson,
+              };
+            case 'markValidated':
+              return true;
           }
-          persistedJson =
-              (call.arguments as Map<Object?, Object?>)['json'] as String;
-          return true;
-        case 'loadJson':
-          return {
-            'status': persistedJson.trim().isEmpty ? 'empty' : 'success',
-            'json': persistedJson,
-            if (persistedJson.trim().isNotEmpty)
-              'lastValidatedJson': persistedJson,
-          };
-        case 'markValidated':
-          return true;
-      }
-      return null;
-    });
+          return null;
+        });
   });
 
   tearDown(() {
@@ -72,8 +72,10 @@ void main() {
     );
 
     final restored = Wish.fromMap(wish.toMap());
-    expect(
-        restored.addons.map((item) => item.id), ['addon-follow', 'addon-date']);
+    expect(restored.addons.map((item) => item.id), [
+      'addon-follow',
+      'addon-date',
+    ]);
     expect(restored.addons.first.followParentPurchaseDate, isTrue);
     expect(restored.addons.first.includeInTotal, isFalse);
     expect(restored.addons[1].purchaseDate, DateTime(2026, 8, 3));
@@ -157,10 +159,7 @@ void main() {
   });
 }
 
-Wish _wish({
-  List<AddonItem> addons = const [],
-  DateTime? createdAt,
-}) {
+Wish _wish({List<AddonItem> addons = const [], DateTime? createdAt}) {
   final now = createdAt ?? DateTime(2026, 8, 1, 9);
   return Wish(
     id: 'wish-convert',

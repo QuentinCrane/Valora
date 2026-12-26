@@ -12,9 +12,10 @@
 
 ## Validation
 
-- [ ] `dart format .`
-- [ ] `flutter analyze`
-- [ ] `flutter build apk --debug`
+- [ ] `dart run tooling/format_check.dart`
+- [ ] `flutter test --no-pub`
+- [ ] `flutter analyze --no-pub --fatal-warnings --no-fatal-infos`
+- [ ] `flutter build apk --debug --no-pub`
 - [ ] Manually tested on Android device/emulator
 
 ## Risk notes

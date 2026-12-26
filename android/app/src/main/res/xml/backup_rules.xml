@@ -2,6 +2,10 @@
 <full-backup-content>
     <!-- Keystore keys are not transferable; never back up the encrypted credential blob. -->
     <exclude domain="sharedpref" path="valora_secure_credentials.xml" />
+    <exclude domain="sharedpref" path="valora_cloud_sync_metadata.xml" />
+    <exclude domain="sharedpref" path="valora_cloud_backup_status.xml" />
+    <!-- Notification snapshots refer to notifications local to this device. -->
+    <exclude domain="sharedpref" path="valora_reminder_batches.xml" />
     <!-- The legacy JSON preference may contain plaintext credentials on pre-B04 installs. -->
     <exclude domain="sharedpref" path="valora_assets_store.xml" />
     <!-- WAL/SHM can retain old pages even after the main database is redacted. -->

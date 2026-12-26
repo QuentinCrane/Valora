@@ -35,7 +35,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Check dependency notices and generate Pub SBOM
         run: dart run tooling/check_supply_chain.dart

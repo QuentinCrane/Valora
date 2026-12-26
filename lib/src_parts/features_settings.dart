@@ -1,720 +1,1631 @@
 part of '../main.dart';
 
-enum _SettingsTab { overview, data, appearance, system }
+enum _SettingsPage {
+  appearance(
+    'settings.appearanceInteraction',
+    Icons.palette_rounded,
+    Color(0xFF8998F4),
+  ),
+  assets('settings.group.assets', Icons.inventory_2_rounded, Color(0xFFBDEB7E)),
+  data('settings.dataBackup', Icons.storage_rounded, Color(0xFFC8EBFF)),
+  system(
+    'settings.group.system',
+    Icons.settings_applications_rounded,
+    Color(0xFFFFE2D6),
+  ),
+  format(
+    'settings.group.format',
+    Icons.format_list_numbered_rounded,
+    Color(0xFFBCE9FF),
+  ),
+  stickers(
+    'settings.group.stickers',
+    Icons.auto_awesome_rounded,
+    Color(0xFFAEE6FF),
+  ),
+  backup('settings.backupRestore', Icons.backup_rounded, Color(0xFF8FD0F6)),
+  cloud('settings.cloudSync', Icons.cloud_sync_rounded, Color(0xFFC8EBFF)),
+  export(
+    'settings.group.export',
+    Icons.file_download_rounded,
+    Color(0xFFD8E7FF),
+  ),
+  reminders(
+    'settings.group.reminders',
+    Icons.notifications_active_rounded,
+    Color(0xFFBDEB7E),
+  ),
+  devices('settings.group.devices', Icons.widgets_rounded, Color(0xFF98E0FF)),
+  diagnostics(
+    'settings.group.diagnostics',
+    Icons.monitor_heart_rounded,
+    Color(0xFFFFE6B8),
+  );
 
-String _settingsTabLabel(_SettingsTab tab) {
-  switch (tab) {
-    case _SettingsTab.overview:
-      return tr('settings.tab.overview');
-    case _SettingsTab.data:
-      return tr('settings.tab.data');
-    case _SettingsTab.appearance:
-      return tr('settings.tab.appearance');
-    case _SettingsTab.system:
-      return tr('settings.tab.system');
-  }
+  const _SettingsPage(this.titleKey, this.icon, this.iconBg);
+
+  final String titleKey;
+  final IconData icon;
+  final Color iconBg;
+  String get title => tr(titleKey);
+
+  static const roots = [appearance, assets, data, system];
+
+  String? get subtitle => switch (this) {
+    appearance => [
+      tr('settings.themeMode'),
+      tr('settings.language'),
+      tr('settings.group.glass'),
+    ].join(' · '),
+    assets => [
+      tr('settings.homeStyle'),
+      tr('settings.categoryTags'),
+      tr('settings.group.stickers'),
+    ].join(' · '),
+    data => [
+      tr('settings.backupRestore'),
+      tr('settings.cloudSync'),
+    ].join(' · '),
+    system => tr('settings.tab.system.subtitle'),
+    _ => null,
+  };
+
+  _SettingsPage get root => switch (this) {
+    format || stickers => assets,
+    backup || cloud || export => data,
+    reminders || devices || diagnostics => system,
+    _ => this,
+  };
 }
 
-String _settingsTabSubtitle(_SettingsTab tab) {
-  switch (tab) {
-    case _SettingsTab.overview:
-      return tr('settings.tab.overview.subtitle');
-    case _SettingsTab.data:
-      return tr('settings.tab.data.subtitle');
-    case _SettingsTab.appearance:
-      return tr('settings.tab.appearance.subtitle');
-    case _SettingsTab.system:
-      return tr('settings.tab.system.subtitle');
-  }
+class _SettingsEntry {
+  const _SettingsEntry(
+    this.id,
+    this.label,
+    this.build, {
+    this.aliases = const [],
+  });
+
+  final String id;
+  final String label;
+  final WidgetBuilder build;
+  final List<String> aliases;
+}
+
+class _SettingsGroup {
+  const _SettingsGroup(this.rows, {this.title});
+  final String? title;
+  final List<_SettingsEntry> rows;
+}
+
+typedef _RunCloudTask = Future<void> Function(
+  Future<CloudSyncResult> Function(),
+);
+
+void _pushSettings(
+  BuildContext context,
+  _SettingsPage page, {
+  String? highlight,
+}) {
+  if (ModalRoute.of(context)?.isCurrent != true) return;
+  Navigator.of(context).push(
+    _valoraFocusedRoute<void>(
+      SettingsHomePage(page: page, highlight: highlight),
+      'settings/' + page.name,
+    ),
+  );
 }
 
 class SettingsHomePage extends StatefulWidget {
-  final _SettingsTab initialTab;
-  final bool asSubPage;
-  final Object? motionTag;
-  const SettingsHomePage(
-      {super.key,
-      this.initialTab = _SettingsTab.overview,
-      this.asSubPage = false,
-      this.motionTag});
+  final _SettingsPage? page;
+  final String? highlight;
+  const SettingsHomePage({super.key, this.page, this.highlight});
+
+  bool get asSubPage => page != null;
 
   @override
   State<SettingsHomePage> createState() => _SettingsHomePageState();
 }
 
 class _SettingsHomePageState extends State<SettingsHomePage> {
-  late _SettingsTab tab;
+  final _highlightKey = GlobalKey();
+  Timer? _highlightTimer;
+  bool _highlightVisible = true;
+  bool _cloudBusy = false;
 
   @override
   void initState() {
     super.initState();
-    tab = widget.initialTab;
+    if (widget.highlight == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final row = _highlightKey.currentContext;
+      if (row != null) {
+        unawaited(Scrollable.ensureVisible(row, alignment: .25));
+        _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+          if (mounted) setState(() => _highlightVisible = false);
+        });
+      }
+    });
   }
 
-  void _openGroup(BuildContext sourceContext, _SettingsTab next) {
-    tapHaptic();
-    final tag = ValoraMotionSource.maybeOf(sourceContext);
-    final page =
-        SettingsHomePage(initialTab: next, asSubPage: true, motionTag: tag);
-    Navigator.of(context).push(tag == null
-        ? softRoute(page, style: ValoraRouteStyle.settings)
-        : valoraSharedRoute(sourceContext, page,
-            style: ValoraRouteStyle.settings));
+  @override
+  void dispose() {
+    _highlightTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _runCloud(Future<CloudSyncResult> Function() action) async {
+    if (_cloudBusy) return;
+    setState(() => _cloudBusy = true);
+    try {
+      final result = await action();
+      if (!mounted) return;
+      showNativeSnack(context, result.message);
+      if (result.conflict) await showCloudConflictDialog(context);
+    } finally {
+      if (mounted) setState(() => _cloudBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = widget.page;
+    if (page == null) {
+      final localMode = !context.store.settings.cloudSync.enabled;
+      return _SettingsScroll(
+        key: const PageStorageKey('settings.home'),
+        padding: EdgeInsets.fromLTRB(
+          10,
+          16,
+          10,
+          valoraPageBottomInset(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                ValoraPageTitle(tr('settings.title')),
+                if (localMode) const _SettingsLocalModeBadge(),
+              ],
+            ),
+            const SizedBox(height: 18),
+            TutorialTargetAnchor(
+              id: 'settings.search',
+              child: Material(
+                color: context.isDark
+                    ? kCardDark
+                    : Colors.white.withValues(alpha: .72),
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: Colors.white.withValues(
+                      alpha: context.isDark ? .12 : .72,
+                    ),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    if (ModalRoute.of(context)?.isCurrent != true) return;
+                    lightHaptic();
+                    Navigator.of(context).push(
+                      _valoraFocusedRoute<void>(
+                        const _SettingsSearch(),
+                        'settings/search',
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 17,
+                      vertical: 15,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.search_rounded,
+                          size: 22,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            tr('settings.search'),
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TutorialTargetAnchor(
+              id: 'settings.menu',
+              child: Column(
+                children: [
+                  for (final group in _SettingsPage.roots)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: SettingRow(
+                            key: ValueKey('settings.' + group.name),
+                            label: group.title,
+                            icon: group.icon,
+                            iconBg: group.iconBg,
+                            description: group.subtitle,
+                            prominent: true,
+                            onTap: () => _pushSettings(context, group),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final groups = _settingsGroups(
+      page,
+      context.store,
+      cloudBusy: _cloudBusy,
+      runCloud: _runCloud,
+    );
+    return _ValoraSubpage(
+      child: _SettingsScroll(
+        key: PageStorageKey('settings.page.' + page.name),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SettingsRouteHeading(page.title, subtitle: page.subtitle),
+            page == _SettingsPage.backup
+                ? const BackupManager()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (page == _SettingsPage.data) ...[
+                        const _SettingsLocalDataCard(),
+                        const SizedBox(height: 14),
+                      ],
+                      for (final group in groups)
+                        SettingsSection(
+                          title: group.title ?? '',
+                          children: [
+                            for (final item in group.rows)
+                              Material(
+                                key: item.id == widget.highlight
+                                    ? _highlightKey
+                                    : ValueKey(item.id),
+                                color:
+                                    _highlightVisible &&
+                                        item.id == widget.highlight
+                                    ? Theme.of(context)
+                                          .colorScheme
+                                          .secondaryContainer
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(18),
+                                child: Builder(builder: item.build),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsLocalModeBadge extends StatelessWidget {
+  const _SettingsLocalModeBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: kBrand.withValues(alpha: .17),
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: kBrand.withValues(alpha: .16)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox.square(
+          dimension: 7,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: kBrandStrong,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            tr('settings.localMode'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.normal,
+              color: context.isDark
+                  ? Colors.white.withValues(alpha: .82)
+                  : const Color(0xFF17638F),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ValoraSubpage extends StatelessWidget {
+  const _ValoraSubpage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GradientScaffold(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        const Positioned(
+          left: 0,
+          top: 0,
+          right: 0,
+          height: 320,
+          child: HomeTopGradientWash(),
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: 70 + MediaQuery.paddingOf(context).top),
+          child: SafeArea(top: false, child: child),
+        ),
+        GlobalBackButton(onTap: () => Navigator.maybePop(context)),
+      ],
+    ),
+  );
+}
+
+class _SettingsRouteHeading extends StatelessWidget {
+  const _SettingsRouteHeading(this.title, {this.subtitle});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ValoraPageTitle(title),
+      if (subtitle case final summary?) ...[
+        const SizedBox(height: 8),
+        Text(
+          summary,
+          style: const TextStyle(color: kMuted, fontSize: 13, height: 1.45),
+        ),
+      ],
+      const SizedBox(height: 14),
+    ],
+  );
+}
+
+class _SettingsScroll extends StatelessWidget {
+  const _SettingsScroll({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(12, 0, 12, 24),
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    key: key,
+    padding: padding,
+    physics: const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    ),
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    child: ValoraAdaptiveContent(child: child),
+  );
+}
+
+class _SettingsSearch extends StatefulWidget {
+  const _SettingsSearch();
+
+  @override
+  State<_SettingsSearch> createState() => _SettingsSearchState();
+}
+
+class _SettingsSearchState extends State<_SettingsSearch> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final store = context.store;
-    if (widget.asSubPage) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: Stack(children: [
-          PageFrame(
-            padding: EdgeInsets.fromLTRB(
-                14,
-                70 + MediaQuery.paddingOf(context).top,
-                14,
-                112 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              ValoraSharedSurface(
-                tag: widget.motionTag ?? const ValoraMotionTag('settings', ''),
-                enabled: widget.motionTag != null,
-                destination: true,
-                child: Row(children: [
-                  Expanded(
-                      child: Text(_settingsTabLabel(tab),
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineMedium
-                              ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  height: 1.0,
-                                  letterSpacing: -.35))),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              Text(_settingsTabSubtitle(tab),
-                  style: const TextStyle(
-                      color: kMuted, fontSize: 13, height: 1.45)),
-              const SizedBox(height: 14),
-              TutorialTargetAnchor(
-                  id: 'settings.subpage.content',
-                  child: _tabContent(context, store)),
-            ],
-          ),
-          GlobalBackButton(onTap: () => Navigator.pop(context)),
-        ]),
-      );
+    final tokens = _query.text
+        .toLowerCase()
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .toList();
+    final results = <(_SettingsPage, _SettingsEntry?, String, String)>[];
+    bool matches(String haystack) =>
+        tokens.every((token) => haystack.toLowerCase().contains(token));
+    if (tokens.isNotEmpty) {
+      for (final page in _SettingsPage.values) {
+        if (_SettingsPage.roots.contains(page) && matches(page.title)) {
+          results.add((page, null, page.title, ''));
+        }
+        final pagePath = page.root == page
+            ? page.title
+            : [page.root.title, page.title].join(' › ');
+        for (final group in _settingsGroups(page, store)) {
+          final path = [
+            pagePath,
+            if (group.title case final title?) title,
+          ].join(' › ');
+          for (final row in group.rows) {
+            if (matches([row.label, path, ...row.aliases].join(' '))) {
+              results.add((page, row, row.label, path));
+            }
+          }
+        }
+      }
     }
-    return PageFrame(children: [
-      Row(children: [
-        Expanded(child: ValoraPageTitle(tr('settings.title'))),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-              color: kBrand.withOpacity(.17),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: kBrand.withOpacity(.16))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const SizedBox(
-                width: 7,
-                height: 7,
-                child: DecoratedBox(
-                    decoration: BoxDecoration(
-                        color: kBrandStrong, shape: BoxShape.circle))),
-            const SizedBox(width: 6),
-            Text(tr('settings.localMode'),
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.normal,
-                    color: context.isDark
-                        ? Colors.white.withOpacity(.82)
-                        : const Color(0xFF17638F))),
-          ]),
+    return _ValoraSubpage(
+      child: _SettingsScroll(
+        key: const PageStorageKey('settings.search.results'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SettingsRouteHeading(tr('settings.search')),
+            TextField(
+              controller: _query,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: tr('settings.searchHint'),
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _query.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: tr('common.clear'),
+                        onPressed: () => setState(_query.clear),
+                        icon: const Icon(Icons.clear_rounded),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (tokens.isNotEmpty && results.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(tr('settings.searchEmpty')),
+              ),
+            SettingsSection(
+              children: [
+                for (final (page, row, label, path) in results)
+                  SettingRow(
+                    key: ValueKey('search.' + (row?.id ?? page.name)),
+                    label: label,
+                    description: path.isEmpty ? null : path,
+                    icon: page.icon,
+                    iconBg: page.iconBg,
+                    onTap: () {
+                      FocusScope.of(context).unfocus();
+                      _pushSettings(context, page, highlight: row?.id);
+                    },
+                  ),
+              ],
+            ),
+          ],
         ),
-      ]),
-      const SizedBox(height: 12),
-      TutorialTargetAnchor(
-          id: 'settings.menu',
-          child: SettingsSection(title: tr('settings.menu'), children: [
-            SettingRow(
-                icon: Icons.storage_rounded,
-                iconBg: const Color(0xFFC8EBFF),
-                label: tr('settings.dataBackup'),
-                description: tr('settings.dataBackup.desc'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onMotionTap: (source) => _openGroup(source, _SettingsTab.data)),
-            SettingRow(
-                icon: Icons.palette_rounded,
-                iconBg: const Color(0xFF8998F4),
-                label: tr('settings.appearanceInteraction'),
-                description: tr('settings.appearanceInteraction.desc'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onMotionTap: (source) =>
-                    _openGroup(source, _SettingsTab.appearance)),
-            SettingRow(
-                icon: Icons.settings_applications_rounded,
-                iconBg: const Color(0xFFFFE2D6),
-                label: tr('settings.systemPermissions'),
-                description: tr('settings.systemPermissions.desc'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onMotionTap: (source) =>
-                    _openGroup(source, _SettingsTab.system)),
-            SettingRow(
-                icon: Icons.school_rounded,
-                iconBg: const Color(0xFFBDEB7E),
-                label: tr('settings.onboarding'),
-                description: tr('settings.onboarding.desc'),
-                trailing: ValuePill(tr('settings.start')),
-                onTap: () => showOnboardingTutorial(context, markSeen: false)),
-          ])),
-      const SizedBox(height: 12),
-      TutorialTargetAnchor(
-          id: 'settings.quick',
-          child: SettingsSection(title: tr('settings.quick'), children: [
-            SettingRow(
-                icon: Icons.category_rounded,
-                iconBg: const Color(0xFFC8EBFF),
-                label: tr('settings.categoryManage'),
-                description:
-                    '${store.categories.length} ${tr('analytics.countUnit')}，${tr('settings.categoryManage.desc')}',
-                trailing: ValuePill(
-                    tlf('{count} 类', {'count': '${store.categories.length}'})),
-                onMotionTap: (source) => showCategoryManager(source)),
-            SettingRow(
-                icon: Icons.backup_rounded,
-                iconBg: const Color(0xFF8FD0F6),
-                label: tr('settings.backupRestore'),
-                description: tr('settings.backupRestore.desc'),
-                trailing: ValuePill(
-                    tlf('{count} 份', {'count': '${store.snapshots.length}'})),
-                onMotionTap: (source) => showBackupManager(source)),
-          ])),
-      const SizedBox(height: 16),
-      const SettingsHeroCard(),
-      const SizedBox(height: 12),
-      const FormatPreviewCard(),
-    ]);
+      ),
+    );
+  }
+}
+
+_SettingsEntry _settingPage(
+  _SettingsPage page, {
+  String? value,
+  String? description,
+  List<String> aliases = const [],
+}) => _SettingsEntry(
+  'open.' + page.name,
+  page.title,
+  (context) => SettingRow(
+    label: page.title,
+    icon: page.icon,
+    iconBg: page.iconBg,
+    description: description,
+    value: value,
+    onTap: () => _pushSettings(context, page),
+  ),
+  aliases: aliases,
+);
+
+_SettingsEntry _settingAction(
+  String id,
+  String key,
+  IconData icon,
+  FutureOr<void> Function(BuildContext)? action, {
+  bool navigation = false,
+  bool danger = false,
+  Color iconBg = kBrand,
+  String? value,
+  List<String> aliases = const [],
+}) => _SettingsEntry(
+  id,
+  tr(key),
+  (context) => SettingRow(
+    label: tr(key),
+    icon: icon,
+    iconBg: iconBg,
+    value: value,
+    showChevron: navigation,
+    danger: danger,
+    onTap: action == null ? null : () => action(context),
+  ),
+  aliases: aliases,
+);
+
+_SettingsEntry _settingSwitch(
+  String id,
+  String key,
+  IconData icon,
+  bool value,
+  ValueChanged<bool> change, {
+  Color iconBg = kBrand,
+  String? hint,
+  bool enabled = true,
+}) => _SettingsEntry(
+  id,
+  tr(key),
+  (context) => SettingSwitchRow(
+    icon: icon,
+    iconBg: iconBg,
+    label: tr(key),
+    description: hint,
+    value: value,
+    onChanged: enabled ? change : null,
+  ),
+);
+
+_SettingsEntry _settingChoice<T>(
+  String id,
+  String key,
+  IconData icon,
+  T current,
+  List<T> values,
+  String Function(T) label,
+  ValueChanged<T> change, {
+  Color iconBg = kBrand,
+  String? description,
+  List<String> aliases = const [],
+}) => _SettingsEntry(
+  id,
+  tr(key),
+  (_) => Builder(
+    builder: (anchor) => SettingRow(
+      label: tr(key),
+      icon: icon,
+      iconBg: iconBg,
+      description: description,
+      value: label(current),
+      valueStyle: SettingRowValueStyle.choice,
+      onTap: () async {
+        if (ModalRoute.of(anchor)?.isCurrent != true) return;
+        final result = await _showValoraChoice<T>(
+          anchor,
+          title: tr(key),
+          current: current,
+          values: values,
+          label: label,
+          preferMenu: true,
+        );
+        if (anchor.mounted && result != null && result != current) {
+          change(result);
+        }
+      },
+    ),
+  ),
+  aliases: aliases,
+);
+
+Future<T?> _showValoraChoice<T>(
+  BuildContext context, {
+  required String title,
+  required T current,
+  required List<T> values,
+  required String Function(T) label,
+  String Function(T)? description,
+  bool preferMenu = false,
+}) async {
+  final labels = values.map(label).toList(growable: false);
+  if (preferMenu && description == null) {
+    final menuPosition = _valoraChoiceMenuPosition(context, labels);
+    if (menuPosition != null) {
+      final dark = context.isDark;
+      final choice = await showMenu<T>(
+        context: context,
+        positionBuilder: menuPosition,
+        semanticLabel: title,
+        constraints: const BoxConstraints.tightFor(
+          width: _valoraChoiceMenuWidth,
+        ),
+        menuPadding: const EdgeInsets.symmetric(
+          vertical: _valoraChoiceMenuPadding,
+        ),
+        color: dark ? kCardDark : kCard,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        shadowColor: kBrandInk.withValues(alpha: .25),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        popUpAnimationStyle: _valoraAnimationStyle(
+          context,
+          enter: _ValoraMotion.control,
+          exit: _ValoraMotion.press,
+          reduced: _ValoraMotion.reducedMenu,
+        ),
+        items: [
+          for (var index = 0; index < values.length; index++) ...[
+            PopupMenuItem<T>(
+              value: values[index],
+              height: kValoraMinimumTouchTarget,
+              padding: EdgeInsets.zero,
+              child: Semantics(
+                selected: values[index] == current,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: values[index] == current
+                        ? kBrand.withValues(alpha: .2)
+                        : null,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: _valoraChoiceLabel(
+                    context,
+                    labels[index],
+                    selected: values[index] == current,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+      if (choice != null) lightHaptic();
+      return choice;
+    }
+  }
+  return _showValoraBottomSheet<T>(
+    context,
+    title: title,
+    builder: (sheet) => RadioGroup<T>(
+      groupValue: current,
+      onChanged: (choice) {
+        lightHaptic();
+        Navigator.pop(sheet, choice ?? current);
+      },
+      child: Column(
+        children: [
+          for (var index = 0; index < values.length; index++) ...[
+            if (index > 0) const Divider(height: 1, indent: 12, endIndent: 12),
+            _ValoraChoiceOption<T>(
+              value: values[index],
+              label: labels[index],
+              description: description?.call(values[index]),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+const double _valoraChoiceMenuWidth = 188;
+const double _valoraChoiceMenuPadding = 4;
+const double _valoraChoiceLabelSize = 15;
+const double _valoraChoiceCheckSize = 22;
+const double _valoraChoiceItemGap = 12;
+const _valoraChoiceItemPadding = EdgeInsets.symmetric(
+  horizontal: 12,
+  vertical: 8,
+);
+
+PopupMenuPositionBuilder? _valoraChoiceMenuPosition(
+  BuildContext anchor,
+  List<String> labels,
+) {
+  final media = MediaQuery.of(anchor);
+  final direction = Directionality.of(anchor);
+  final navigator = Navigator.of(anchor);
+  final overlay = navigator.overlay?.context.findRenderObject();
+  if (overlay is! RenderBox || !overlay.hasSize || labels.isEmpty) return null;
+
+  const edge = 8.0;
+  const gap = 4.0;
+  final padding = media.padding;
+  if (overlay.size.width - padding.horizontal <
+          _valoraChoiceMenuWidth + 2 * edge ||
+      media.textScaler.scale(_valoraChoiceLabelSize) > 21) {
+    return null;
   }
 
-  Widget _tabContent(BuildContext context, AppStore store) {
-    Future<void> refreshWidgets() async {
-      await NativeBridge.updateHomeWidget(
-        assetCount: store.assets.length,
-        wishCount: store.wishes.where((w) => !w.archived).length,
-        totalAssetValue: store.getTotalAssetValue(),
-        averageDailyCost: store.getAverageDailyCost(),
-        currency: store.settings.currencyUnit,
-        servingCount: store.statusCount(AssetStatus.serving),
-        retiredCount: store.statusCount(AssetStatus.retired),
-        soldCount: store.statusCount(AssetStatus.sold),
-        dueSoonCount: store.dueSoonAssets().length,
-        leakCount: store.walletLeaks(limit: 99).length,
-        snapshotCount: store.snapshots.length,
-        targets: kAllWidgetRefreshTargets,
-      );
-      if (context.mounted) showNativeSnack(context, tl('已刷新所有桌面小组件'));
-    }
+  final painter = TextPainter(
+    textDirection: direction,
+    textScaler: media.textScaler,
+  );
+  final labelStyle = Theme.of(anchor).textTheme.bodyMedium
+      ?.copyWith(fontSize: _valoraChoiceLabelSize, fontWeight: FontWeight.w600);
+  final maxLabelWidth =
+      _valoraChoiceMenuWidth -
+      _valoraChoiceItemPadding.horizontal -
+      _valoraChoiceItemGap -
+      _valoraChoiceCheckSize;
+  var height = 2 * _valoraChoiceMenuPadding + labels.length - 1;
+  for (final label in labels) {
+    painter.text = TextSpan(text: label, style: labelStyle);
+    painter.layout(maxWidth: maxLabelWidth);
+    height += math.max(
+      kValoraMinimumTouchTarget,
+      painter.height + _valoraChoiceItemPadding.vertical,
+    );
+  }
+  painter.dispose();
 
-    Widget stickerEngineSection() =>
-        SettingsSection(title: tl('贴纸与封面'), children: [
-          SettingRow(
-            icon: Icons.auto_awesome_rounded,
-            iconBg: const Color(0xFFAEE6FF),
-            label: tl('本地贴纸模式'),
-            description: store.settings.stickerEngineMode.localizedDescription,
-            trailing: MiniChoiceBar<StickerEngineMode>(
-              value: store.settings.stickerEngineMode,
-              values: StickerEngineMode.values,
-              labelOf: (v) => v.localizedLabel,
-              onChanged: (v) async {
-                final next = store.settings.copyWith(stickerEngineMode: v);
-                store.updateSettings(next);
-                await NativeBridge.setStickerEngineConfig(
-                    mode: v.name, keepCandidates: next.keepStickerCandidates);
-              },
-            ),
-          ),
-          SettingSwitchRow(
-            icon: Icons.layers_clear_rounded,
-            iconBg: const Color(0xFFBDEB7E),
-            label: tl('保留未选候选图'),
-            description: tl('关闭后自动删除未选贴纸候选，避免缓存积累'),
-            value: store.settings.keepStickerCandidates,
-            onChanged: (v) async {
-              final next = store.settings.copyWith(keepStickerCandidates: v);
-              store.updateSettings(next);
-              await NativeBridge.setStickerEngineConfig(
-                  mode: next.stickerEngineMode.name, keepCandidates: v);
-            },
-          ),
-          const SubjectSegmentationStatusRow(),
-        ]);
+  Rect? position(MediaQueryData media, Size overlaySize) {
+    if (!anchor.mounted || !overlay.attached) return null;
+    final box = anchor.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final bounds = MatrixUtils.transformRect(
+      box.getTransformTo(overlay),
+      Offset.zero & box.size,
+    );
+    final top = edge + media.padding.top;
+    final bottom =
+        overlaySize.height -
+        edge -
+        math.max(media.padding.bottom, media.viewInsets.bottom);
+    if (bounds.bottom <= top || bounds.top >= bottom) return null;
+    final below = bounds.bottom + gap;
+    final above = bounds.top - gap - height;
+    final y = below + height <= bottom ? below : (above >= top ? above : null);
+    if (y == null) return null;
+    final x = direction == TextDirection.ltr
+        ? bounds.right - 8
+        : bounds.left + 8;
+    return Rect.fromLTWH(x, y, 0, 0);
+  }
 
-    switch (tab) {
-      case _SettingsTab.overview:
-        return Column(children: [
-          const FormatPreviewCard(),
-          const SizedBox(height: 12),
-          SettingsSection(title: tr('settings.commonManagement'), children: [
-            SettingRow(
-                icon: Icons.category_rounded,
-                iconBg: const Color(0xFFC8EBFF),
-                label: tr('settings.categoryTags'),
-                description: tlf('{categories} 个分类 · {tags} 个标签', {
-                  'categories': '${store.categories.length}',
-                  'tags': '${store.tags.length}',
-                }),
-                trailing: ValuePill(tr('settings.manage')),
-                onTap: () => setState(() => tab = _SettingsTab.data)),
-            SettingRow(
-                icon: Icons.backup_rounded,
-                iconBg: const Color(0xFF8FD0F6),
-                label: tr('settings.backupRestore'),
-                description: tr('settings.backupRestore.desc'),
-                trailing: ValuePill(
-                    tlf('{count} 份', {'count': '${store.snapshots.length}'})),
-                onMotionTap: (source) => showBackupManager(source)),
-            SettingRow(
-                icon: Icons.palette_rounded,
-                iconBg: const Color(0xFF8998F4),
-                label: tr('settings.appearanceInteraction'),
-                description: tl('主题、首页、金额格式、触感和提示条'),
-                trailing: ValuePill(tr('settings.aggregate')),
-                onTap: () => setState(() => tab = _SettingsTab.appearance)),
-            SettingRow(
-                icon: Icons.settings_applications_rounded,
-                iconBg: const Color(0xFFFFE2D6),
-                label: tr('settings.systemPermissions'),
-                description: tl('小组件、权限、通知、原生接口和同步'),
-                trailing: ValuePill(tr('settings.system')),
-                onTap: () => setState(() => tab = _SettingsTab.system)),
-          ]),
-        ]);
-      case _SettingsTab.data:
-        return Column(children: [
-          SettingsSection(title: tr('settings.assetOrg'), children: [
-            SettingRow(
-                icon: Icons.category_rounded,
-                iconBg: const Color(0xFFC8EBFF),
-                label: tr('settings.categoryManage'),
-                description: tl('建议使用电子数码、学习办公等大类'),
-                trailing: ValuePill(
-                    tlf('{count} 类', {'count': '${store.categories.length}'})),
-                onMotionTap: (source) => showCategoryManager(source)),
-            SettingRow(
-                icon: Icons.sell_rounded,
-                iconBg: const Color(0xFF9FD8F8),
-                label: tr('settings.tagsManage'),
-                description: tl('细分通勤、收藏、维修、吃灰等状态'),
-                trailing: ValuePill(
-                    tlf('{count} 个', {'count': '${store.tags.length}'})),
-                onMotionTap: (source) => showTagManager(source)),
-          ]),
-          const SizedBox(height: 12),
-          SettingsSection(title: tr('settings.backupMigration'), children: [
-            SettingRow(
-                icon: Icons.backup_rounded,
-                iconBg: const Color(0xFF8FD0F6),
-                label: tr('settings.backupRestore'),
-                description: tl('完整 ZIP、JSON、快照、CSV 和 Markdown'),
-                trailing: ValuePill(
-                    tlf('{count} 份', {'count': '${store.snapshots.length}'})),
-                onMotionTap: (source) => showBackupManager(source)),
-            SettingRow(
-                icon: Icons.cloud_sync_rounded,
-                iconBg: const Color(0xFFC8EBFF),
-                label: tr('settings.cloudSync'),
-                description: tl('WebDAV、坚果云、Nextcloud 与手动文件备份'),
-                trailing: ValuePill(store.settings.cloudSync.providerLabel),
-                onMotionTap: (source) => showCloudSyncEditor(source)),
-            SettingRow(
-                icon: Icons.archive_rounded,
-                iconBg: const Color(0xFFD8E7FF),
-                label: tr('settings.shareArchive'),
-                description: tl('打包 SQLite、JSON、报告和封面/贴纸图片'),
-                trailing: const ValuePill('ZIP'),
-                onTap: () => shareCompleteDataArchive(context)),
-          ]),
-          const SizedBox(height: 12),
-          SettingsSection(title: tr('settings.danger'), children: [
-            SettingRow(
-                icon: Icons.restore_rounded,
-                iconBg: const Color(0xFFFF9F89),
-                label: tr('settings.clearLocalData'),
-                description: tl('删除资产、心愿、分类、标签和快照'),
-                onTap: () => confirmReset(context)),
-          ]),
-        ]);
-      case _SettingsTab.appearance:
-        return Column(children: [
-          SettingsSection(title: tr('settings.displayFormat'), children: [
-            SettingRow(
-                icon: Icons.palette_rounded,
-                iconBg: const Color(0xFF8998F4),
-                label: tr('settings.themeMode'),
-                description: tr('settings.themeMode.desc'),
-                trailing: MiniChoiceBar<ThemeSetting>(
-                    value: store.settings.theme,
-                    values: ThemeSetting.values,
-                    labelOf: themeSettingLabel,
-                    onChanged: (v) => store
-                        .updateSettings(store.settings.copyWith(theme: v)))),
-            SettingRow(
-                icon: Icons.language_rounded,
-                iconBg: const Color(0xFFD8E7FF),
-                label: tr('settings.language'),
-                description: tr('settings.language.desc'),
-                trailing: MiniChoiceBar<AppLanguageSetting>(
-                    value: store.settings.language,
-                    values: AppLanguageSetting.values,
-                    labelOf: (v) => v.label,
-                    onChanged: (v) => store
-                        .updateSettings(store.settings.copyWith(language: v)))),
-            SettingRow(
-              icon: Icons.blur_on_rounded,
-              iconBg: const Color(0xFFE8F7FE),
-              label: tr('settings.glassEffect'),
-              description: store.settings.glassEffectMode.localizedDescription,
-              trailing: MiniChoiceBar<GlassEffectMode>(
-                value: store.settings.glassEffectMode,
-                values: GlassEffectMode.values,
-                labelOf: (v) => v.localizedLabel,
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(glassEffectMode: v)),
+  final initial = position(media, overlay.size);
+  if (initial == null) return null;
+  var last = initial;
+  return (context, constraints) {
+    final size = constraints.biggest;
+    last = position(MediaQuery.of(context), size) ?? last;
+    return RelativeRect.fromRect(last, Offset.zero & size);
+  };
+}
+
+Future<T?> _showValoraBottomSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+}) {
+  final colors = Theme.of(context).colorScheme;
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: 560),
+    backgroundColor: context.isDark ? kCardDark : kCard,
+    barrierColor: Colors.black.withValues(alpha: .46),
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      side: BorderSide(color: colors.outlineVariant.withValues(alpha: .65)),
+    ),
+    sheetAnimationStyle: _valoraSheetAnimationStyle(context),
+    builder: (sheet) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(sheet).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              builder(sheet),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _valoraChoiceLabel(
+  BuildContext context,
+  String label, {
+  required bool selected,
+  String? description,
+}) {
+  final accent = _settingsControlAccent(context);
+  final theme = Theme.of(context);
+  return Row(
+    spacing: _valoraChoiceItemGap,
+    children: [
+      Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: _valoraChoiceLabelSize,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                color: selected ? accent : theme.colorScheme.onSurface,
               ),
             ),
-            if (store.settings.glassEffectMode == GlassEffectMode.liquid)
-              SettingSliderRow(
+            if (description != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                description,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      SizedBox.square(
+        dimension: _valoraChoiceCheckSize,
+        child: selected
+            ? Icon(Icons.check_rounded, color: accent, size: 19)
+            : null,
+      ),
+    ],
+  );
+}
+
+class _ValoraChoiceOption<T> extends StatefulWidget {
+  const _ValoraChoiceOption({
+    required this.value,
+    required this.label,
+    this.description,
+  });
+
+  final T value;
+  final String label;
+  final String? description;
+
+  @override
+  State<_ValoraChoiceOption<T>> createState() => _ValoraChoiceOptionState<T>();
+}
+
+class _ValoraChoiceOptionState<T> extends State<_ValoraChoiceOption<T>> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawRadio<T>(
+    value: widget.value,
+    mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+    toggleable: true,
+    focusNode: _focus,
+    autofocus: false,
+    enabled: true,
+    groupRegistry: RadioGroup.maybeOf<T>(context),
+    builder: (context, radio) => Container(
+      constraints: const BoxConstraints(minHeight: kValoraMinimumTouchTarget),
+      padding: _valoraChoiceItemPadding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: radio.value == true ? kBrand.withValues(alpha: .18) : null,
+        border: Border.all(
+          color: _focus.hasFocus
+              ? _settingsControlAccent(context)
+              : Colors.transparent,
+        ),
+      ),
+      child: _valoraChoiceLabel(
+        context,
+        widget.label,
+        selected: radio.value == true,
+        description: widget.description,
+      ),
+    ),
+  );
+}
+
+String _homeMetaSizeLabel(double value) {
+  if (value < .90) return tr('settings.size.compact');
+  if (value < .98) return tr('settings.size.small');
+  if (value > 1.04) return tr('settings.size.large');
+  return tr('settings.size.standard');
+}
+
+List<_SettingsGroup> _settingsGroups(
+  _SettingsPage page,
+  AppStore store, {
+  bool cloudBusy = false,
+  _RunCloudTask? runCloud,
+}) {
+  final s = store.settings;
+  final cloud = s.cloudSync;
+  switch (page) {
+    case _SettingsPage.appearance:
+      return [
+        _SettingsGroup([
+          _settingChoice(
+            'theme',
+            'settings.themeMode',
+            Icons.palette_rounded,
+            s.theme,
+            ThemeSetting.values,
+            themeSettingLabel,
+            (v) => store.updateSettings(store.settings.copyWith(theme: v)),
+            iconBg: _SettingsPage.appearance.iconBg,
+          ),
+          _settingChoice(
+            'language',
+            'settings.language',
+            Icons.language_rounded,
+            s.language,
+            AppLanguageSetting.values,
+            (v) => v.label,
+            (v) => store.updateSettings(store.settings.copyWith(language: v)),
+            iconBg: const Color(0xFFD8E7FF),
+          ),
+          _settingChoice(
+            'motion',
+            'settings.motionMode',
+            Icons.animation_rounded,
+            s.motionMode,
+            MotionMode.values,
+            (v) => v.localizedLabel,
+            (v) => store.updateSettings(store.settings.copyWith(motionMode: v)),
+            iconBg: const Color(0xFFD8E7FF),
+            description: s.motionMode.localizedDescription,
+            aliases: [tr('settings.search.motionAliases')],
+          ),
+        ]),
+        _SettingsGroup([
+          _settingChoice(
+            'glassMode',
+            'settings.glassEffect',
+            Icons.blur_on_rounded,
+            s.glassEffectMode,
+            GlassEffectMode.values,
+            (v) => v.localizedLabel,
+            (v) => store.updateSettings(
+              store.settings.copyWith(glassEffectMode: v),
+            ),
+            iconBg: const Color(0xFFE8F7FE),
+            description: s.glassEffectMode.localizedDescription,
+            aliases: [tr('settings.group.glass')],
+          ),
+          if (s.glassEffectMode == GlassEffectMode.liquid)
+            _settingSwitch(
+              'touchLight',
+              'settings.touchLight',
+              Icons.light_mode_outlined,
+              s.touchLightEnabled,
+              (v) => store.updateSettings(
+                store.settings.copyWith(touchLightEnabled: v),
+              ),
+              iconBg: const Color(0xFFCFEAFF),
+              hint: tr('settings.touchLight.desc'),
+            ),
+          if (s.glassEffectMode == GlassEffectMode.liquid)
+            _SettingsEntry(
+              'glassSoftness',
+              tr('settings.glassSoftness'),
+              (_) => SettingSliderRow(
                 icon: Icons.water_drop_outlined,
                 iconBg: const Color(0xFFCFEAFF),
                 label: tr('settings.glassSoftness'),
                 description: tr('settings.glassSoftness.desc'),
-                value: store.settings.liquidGlassSoftness,
-                valueLabel:
-                    glassSoftnessLabel(store.settings.liquidGlassSoftness),
-                onChangeEnd: (value) => store.updateSettings(
-                    store.settings.copyWith(liquidGlassSoftness: value)),
+                value: s.liquidGlassSoftness,
+                onChangeEnd: (v) => store.updateSettings(
+                  store.settings.copyWith(liquidGlassSoftness: v),
+                ),
               ),
-            SettingRow(
-              icon: Icons.animation_rounded,
-              iconBg: const Color(0xFFD8E7FF),
-              label: tr('settings.motionMode'),
-              description: store.settings.motionMode.localizedDescription,
-              trailing: MiniChoiceBar<MotionMode>(
-                value: store.settings.motionMode,
-                values: MotionMode.values,
-                labelOf: (v) => v.localizedLabel,
-                onChanged: (v) => store
-                    .updateSettings(store.settings.copyWith(motionMode: v)),
-              ),
+              aliases: [tr('settings.group.glass')],
             ),
-            SettingRow(
-                icon: Icons.view_carousel_rounded,
-                iconBg: const Color(0xFFC8EBFF),
-                label: tr('settings.homeStyle'),
-                description: tl('卡片、列表、便利贴'),
-                trailing: MiniChoiceBar<HomeViewMode>(
-                    value: store.settings.defaultHomeViewMode,
-                    values: HomeViewMode.values,
-                    labelOf: (v) => v.localizedLabel,
-                    onChanged: store.setViewMode)),
-            SettingSwitchRow(
-                icon: Icons.pie_chart_rounded,
-                iconBg: const Color(0xFF7DB5FF),
-                label: tr('settings.includeRetired'),
-                description: tr('settings.includeRetired.desc'),
-                value: store.settings.includeRetiredInTotal,
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(includeRetiredInTotal: v))),
-            SettingRow(
-                icon: Icons.wallet_rounded,
-                iconBg: const Color(0xFFFFDC65),
-                label: tr('settings.currencySymbol'),
-                description: tr('settings.currencySymbol.desc'),
-                trailing: ValuePill(store.settings.currencyUnit),
-                onTap: () => showCurrencyDialog(context)),
-            SettingRow(
-                icon: Icons.numbers_rounded,
-                iconBg: const Color(0xFF98E0FF),
-                label: tr('settings.decimalPlaces'),
-                description: tr('settings.decimalPlaces.desc'),
-                trailing: ValuePill(tlf(
-                    '{count} 位', {'count': '${store.settings.decimalPlaces}'})),
-                onTap: () => showDecimalDialog(context)),
-            SettingSwitchRow(
-                icon: Icons.format_list_numbered_rounded,
-                iconBg: const Color(0xFFBCE9FF),
-                label: tr('settings.thousands'),
-                description: tr('settings.thousands.desc'),
-                value: store.settings.useThousandsSeparator,
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(useThousandsSeparator: v))),
-            SettingRow(
-                icon: Icons.timelapse_rounded,
-                iconBg: const Color(0xFF7CC6F2),
-                label: tr('settings.durationDisplay'),
-                description: tr('settings.durationDisplay.desc'),
-                trailing: MiniChoiceBar<DurationMode>(
-                    value: store.settings.durationMode,
-                    values: DurationMode.values,
-                    labelOf: durationModeLabel,
-                    onChanged: (v) => store.updateSettings(
-                        store.settings.copyWith(durationMode: v)))),
-            SettingRow(
-              icon: Icons.text_fields_rounded,
-              iconBg: const Color(0xFFE8F7FE),
-              label: tr('settings.homeMetaScale'),
-              description: tr('settings.homeMetaScale.desc'),
-              trailing: MiniChoiceBar<double>(
-                value: store.settings.homeMetaFontScale,
-                values: const [0.84, 0.92, 1.0, 1.08],
-                labelOf: (v) => v <= .86
-                    ? tl('紧凑')
-                    : v < .98
-                        ? tl('小')
-                        : v > 1.04
-                            ? tl('大')
-                            : tl('标准'),
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(homeMetaFontScale: v)),
-              ),
+        ]),
+        _SettingsGroup([
+          _settingSwitch(
+            'haptics',
+            'settings.haptics',
+            Icons.vibration_rounded,
+            s.hapticsEnabled,
+            (v) => store.updateSettings(
+              store.settings.copyWith(hapticsEnabled: v),
             ),
-          ]),
-          const SizedBox(height: 12),
-          SettingsSection(title: tl('交互反馈'), children: [
-            SettingSwitchRow(
-                icon: Icons.vibration_rounded,
-                iconBg: const Color(0xFFE6D7FF),
-                label: tl('触感反馈'),
-                description: tl('控制 App 内点击、保存、切换等轻触感反馈'),
-                value: store.settings.hapticsEnabled,
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(hapticsEnabled: v))),
-            SettingSwitchRow(
-                icon: Icons.phone_android_rounded,
-                iconBg: const Color(0xFFD8F5FF),
-                label: tl('Android 原生震动'),
-                description: tl('关闭后不再调用原生 Vibrator'),
-                value: store.settings.nativeHapticsEnabled,
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(nativeHapticsEnabled: v))),
-            SettingSwitchRow(
-                icon: Icons.notifications_none_rounded,
-                iconBg: const Color(0xFFFFE6B8),
-                label: tl('紧凑提示条'),
-                description: tl('提示条会上移并带关闭按钮，避免挡住底部操作'),
-                value: store.settings.compactSnackbars,
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(compactSnackbars: v))),
-          ]),
-          const SizedBox(height: 12),
-          stickerEngineSection(),
-        ]);
-      case _SettingsTab.system:
-        return Column(children: [
-          const NativeFeaturePanel(),
-          const SizedBox(height: 12),
-          SettingsSection(title: tl('系统与返回'), children: [
-            SettingRow(
-                icon: Icons.arrow_back_rounded,
-                iconBg: const Color(0xFFE6F5FF),
-                label: tl('场景化返回动画'),
-                description: tl('详情、编辑、设置、弹层、分析页采用不同入场和返回手势反馈'),
-                trailing: const ValuePill('v54'),
-                onTap: () => showNativeSnack(
-                    context, tl('已按页面类型区分详情/编辑/设置/弹层/分析的过渡动画和边缘返回反馈'))),
-            SettingRow(
-                icon: Icons.security_rounded,
-                iconBg: const Color(0xFFFFE2D6),
-                label: tl('权限与系统设置'),
-                description: tl('通知、相机、文件、分享入口'),
-                trailing: ValuePill(tr('settings.system')),
-                onTap: () => NativeBridge.openAppSettings()),
-            SettingRow(
-                icon: Icons.widgets_rounded,
-                iconBg: const Color(0xFF98E0FF),
-                label: tl('刷新桌面小组件'),
-                description: tl('同步资产、心愿、日均和风险数据'),
-                trailing: const ValuePill('Android'),
-                onTap: refreshWidgets),
-            SettingSwitchRow(
-                icon: Icons.notifications_active_rounded,
-                iconBg: const Color(0xFFBDEB7E),
-                label: tl('到期提醒'),
-                description: tl('使用 Android 本地通知能力'),
-                value: store.settings.reminderEnabled,
-                onChanged: (v) => store.updateSettings(
-                    store.settings.copyWith(reminderEnabled: v))),
-            ReminderStatusRow(
-              refreshKey:
-                  '${store.settings.reminderEnabled}:${store.persistenceRevision}',
+            iconBg: const Color(0xFFE6D7FF),
+          ),
+          _settingSwitch(
+            'nativeHaptics',
+            'settings.nativeHaptics',
+            Icons.phone_android_rounded,
+            s.nativeHapticsEnabled,
+            (v) => store.updateSettings(
+              store.settings.copyWith(nativeHapticsEnabled: v),
             ),
-          ]),
-          const SizedBox(height: 12),
-          SettingsSection(title: tl('云端快速操作'), children: [
-            SettingRow(
-                icon: Icons.cloud_sync_rounded,
-                iconBg: const Color(0xFFC8EBFF),
-                label: tl('云端同步设置'),
-                description: store.settings.cloudSync.enabled
-                    ? '${store.settings.cloudSync.providerLabel} · ${store.settings.cloudSync.remotePath}'
-                    : tl('可选择 WebDAV、坚果云、Nextcloud 或手动文件备份'),
-                trailing: ValuePill(store.settings.cloudSync.providerLabel),
-                onMotionTap: (source) => showCloudSyncEditor(source)),
-            SettingRow(
-                icon: Icons.upload_rounded,
-                iconBg: const Color(0xFFBDEB7E),
-                label: tl('立即上传备份'),
-                description: tl('把当前数据保存到已配置云端'),
-                onTap: () async {
-                  final r = await store.uploadCloudBackup();
-                  if (context.mounted) showNativeSnack(context, r.message);
-                }),
-            SettingRow(
-                icon: Icons.download_rounded,
-                iconBg: const Color(0xFFAEE6FF),
-                label: tl('从云端拉取'),
-                description: tl('读取云端备份并覆盖本地数据'),
-                onTap: () async {
-                  final r = await store.downloadCloudBackup();
-                  if (context.mounted) showNativeSnack(context, r.message);
-                }),
-          ]),
-        ]);
-    }
-  }
-}
-
-class CloudSyncPanel extends StatefulWidget {
-  const CloudSyncPanel({super.key});
-
-  @override
-  State<CloudSyncPanel> createState() => _CloudSyncPanelState();
-}
-
-class _CloudSyncPanelState extends State<CloudSyncPanel> {
-  bool busy = false;
-
-  Future<void> _run(
-      Future<CloudSyncResult> Function(AppStore store) task) async {
-    final store = context.store;
-    setState(() => busy = true);
-    final result = await task(store);
-    if (!mounted) return;
-    setState(() => busy = false);
-    showNativeSnack(context, result.message);
-    if (result.conflict && mounted) {
-      await showCloudConflictDialog(context);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.store;
-    final cloud = store.settings.cloudSync;
-    final enabled = cloud.enabled;
-    return Column(children: [
-      if (store.cloudConflict != null) ...[
-        SettingsSection(title: tl('云端冲突'), children: [
-          SettingRow(
-            icon: Icons.warning_amber_rounded,
-            iconBg: const Color(0xFFFFC6B8),
-            label: tl('云端版本冲突'),
-            description: tl('本机和云端都发生过变化，未自动覆盖任何一方'),
-            trailing: const ValuePill('409/412'),
-            onTap: () => showCloudConflictDialog(context),
+            iconBg: const Color(0xFFD8F5FF),
+            enabled: s.hapticsEnabled,
+            hint: s.hapticsEnabled ? null : tr('settings.hapticsRequired'),
+          ),
+          _settingSwitch(
+            'compactSnackbars',
+            'settings.compactSnackbars',
+            Icons.notifications_none_rounded,
+            s.compactSnackbars,
+            (v) => store.updateSettings(
+              store.settings.copyWith(compactSnackbars: v),
+            ),
+            iconBg: const Color(0xFFFFE6B8),
+          ),
+        ], title: tr('settings.group.feedback')),
+      ];
+    case _SettingsPage.assets:
+      return [
+        _SettingsGroup([
+          _settingChoice(
+            'homeLayout',
+            'settings.homeStyle',
+            Icons.view_carousel_rounded,
+            s.defaultHomeViewMode,
+            HomeViewMode.values,
+            (v) => v.localizedLabel,
+            store.setViewMode,
+            iconBg: const Color(0xFFC8EBFF),
+          ),
+          _settingChoice(
+            'homeFont',
+            'settings.homeMetaScale',
+            Icons.text_fields_rounded,
+            s.homeMetaFontScale,
+            const [.84, .92, 1.0, 1.08],
+            _homeMetaSizeLabel,
+            (v) => store.updateSettings(
+              store.settings.copyWith(homeMetaFontScale: v),
+            ),
+            iconBg: const Color(0xFFE8F7FE),
+          ),
+          _settingAction(
+            'categories',
+            'settings.categoryManage',
+            Icons.category_rounded,
+            showCategoryManager,
+            navigation: true,
+            iconBg: const Color(0xFFC8EBFF),
+            value: tlf('{count} 类', {
+              'count': store.categories.length.toString(),
+            }),
+          ),
+          _settingAction(
+            'tags',
+            'settings.tagsManage',
+            Icons.sell_outlined,
+            showTagManager,
+            navigation: true,
+            iconBg: const Color(0xFF9FD8F8),
+            value: tlf('{count} 个', {'count': store.tags.length.toString()}),
+          ),
+          _settingPage(_SettingsPage.format),
+          _settingPage(_SettingsPage.stickers),
+        ]),
+      ];
+    case _SettingsPage.data:
+      return [
+        _SettingsGroup([
+          _settingPage(
+            _SettingsPage.backup,
+            description: tr('settings.backupRestore.desc'),
+            value: tlf('{count} 份', {
+              'count': store.snapshots.length.toString(),
+            }),
+            aliases: ['ZIP', 'JSON', tr('settings.search.backupAliases')],
+          ),
+          _settingPage(
+            _SettingsPage.cloud,
+            value: cloud.providerLabel,
+            aliases: ['WebDAV', 'Nextcloud', '坚果云'],
+          ),
+          _settingPage(_SettingsPage.export, aliases: ['CSV', 'Markdown']),
+          _settingAction(
+            'clipboard',
+            'clipboard.title',
+            Icons.content_paste_rounded,
+            showClipboardImportSheet,
+            navigation: true,
           ),
         ]),
-        const SizedBox(height: 12),
-      ],
-      SettingsSection(title: tl('同步方式'), children: [
-        SettingRow(
-          icon: Icons.cloud_sync_rounded,
-          iconBg: const Color(0xFFC8EBFF),
-          label: tl('云端方案'),
-          description: enabled
-              ? '${cloud.providerLabel} · ${cloud.remotePath}'
-              : tl('可选择 WebDAV、坚果云、Nextcloud 或手动文件备份'),
-          trailing: ValuePill(cloud.providerLabel),
-          onMotionTap: (source) => showCloudSyncEditor(source),
-        ),
-        SettingSwitchRow(
-          icon: Icons.upload_rounded,
-          iconBg: const Color(0xFFBDEB7E),
-          label: tl('保存后自动上传'),
-          description: tl('适合稳定 WebDAV；网络较慢时可关闭，改用手动上传'),
-          value: cloud.autoUploadOnSave,
-          onChanged: (v) => store
-              .updateCloudSyncSettings(cloud.copyWith(autoUploadOnSave: v)),
-        ),
-        SettingSwitchRow(
-          icon: Icons.download_done_rounded,
-          iconBg: const Color(0xFFAEE6FF),
-          label: tl('启动时尝试拉取'),
-          description: tl('打开 App 后自动读取云端备份；建议单设备使用时关闭'),
-          value: cloud.syncOnLaunch,
-          onChanged: (v) =>
-              store.updateCloudSyncSettings(cloud.copyWith(syncOnLaunch: v)),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      SettingsSection(title: tl('云端操作'), children: [
-        SettingRow(
-          icon: Icons.wifi_tethering_rounded,
-          iconBg: const Color(0xFF98E0FF),
-          label: tl('测试连接'),
-          description: busy ? tl('正在连接云端…') : tl('使用 PROPFIND 检查 WebDAV 端点和账号'),
-          trailing: ValuePill(enabled ? tl('可测试') : tl('未启用')),
-          onTap: busy ? null : () => _run((s) => s.testCloudConnection()),
-        ),
-        SettingRow(
-          icon: Icons.cloud_upload_rounded,
-          iconBg: const Color(0xFFBDEB7E),
-          label: tl('上传当前备份'),
-          description: cloud.lastUploadAt == null
-              ? tl('把当前 JSON 备份写入云端路径')
-              : tlf('上次上传：{date}', {'date': dateLabel(cloud.lastUploadAt!)}),
-          trailing: const ValuePill('PUT'),
-          onTap: busy ? null : () => _run((s) => s.uploadCloudBackup()),
-        ),
-        SettingRow(
-          icon: Icons.cloud_download_rounded,
-          iconBg: const Color(0xFFFFDC65),
-          label: tl('从云端恢复'),
-          description: cloud.lastDownloadAt == null
-              ? tl('读取云端 JSON，并覆盖当前本机数据')
-              : tlf('上次读取：{date}', {'date': dateLabel(cloud.lastDownloadAt!)}),
-          trailing: const ValuePill('GET'),
-          onTap: busy
-              ? null
-              : () async {
-                  final confirm = await showConfirmDialog(context,
-                      title: tl('从云端恢复？'),
-                      message: tl('这会用云端备份覆盖当前本机数据。建议先导出一份本机 JSON。'));
-                  if (confirm == true) _run((s) => s.downloadCloudBackup());
-                },
-        ),
-      ]),
-      const SizedBox(height: 12),
-      SettingsSection(title: tl('其他云端入口'), children: [
-        SettingRow(
-            icon: Icons.folder_open_rounded,
-            iconBg: const Color(0xFFE6F5FF),
-            label: tl('系统文件备份'),
-            description: tl('导出到任意网盘同步文件夹，或从系统文件恢复'),
-            trailing: const ValuePill('SAF'),
-            onMotionTap: (source) => showBackupManager(source)),
-        SettingRow(
-            icon: Icons.archive_rounded,
-            iconBg: const Color(0xFFD8E7FF),
-            label: tr('settings.shareArchive'),
-            description: tl('打包 SQLite、JSON、CSV、报告和封面/贴纸图片'),
-            trailing: const ValuePill('ZIP'),
-            onTap: () => shareCompleteDataArchive(context)),
-      ]),
-    ]);
+        _SettingsGroup([
+          _settingAction(
+            'reset',
+            'settings.clearLocalData',
+            Icons.restore_rounded,
+            confirmReset,
+            danger: true,
+            iconBg: const Color(0xFFFF9F89),
+          ),
+        ], title: tr('settings.danger')),
+      ];
+    case _SettingsPage.system:
+      return [
+        _SettingsGroup([
+          _settingPage(_SettingsPage.reminders),
+          _settingAction(
+            'appPermissions',
+            'system.openAppSettings',
+            Icons.security_outlined,
+            (context) => _settingsNativeAction(
+              context,
+              NativeBridge.openAppSettingsResult,
+            ),
+            aliases: [tr('settings.search.permissionAliases')],
+          ),
+          _settingPage(_SettingsPage.devices),
+          _settingPage(_SettingsPage.diagnostics),
+          _settingAction(
+            'tutorial',
+            'settings.onboarding',
+            Icons.help_outline,
+            (context) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              return showOnboardingTutorial(context, markSeen: false);
+            },
+            iconBg: const Color(0xFFBDEB7E),
+          ),
+        ]),
+      ];
+    case _SettingsPage.format:
+      return [
+        _SettingsGroup([
+          _settingSwitch(
+            'includeRetired',
+            'settings.includeRetired',
+            Icons.pie_chart_rounded,
+            s.includeRetiredInTotal,
+            (v) => store.updateSettings(
+              store.settings.copyWith(includeRetiredInTotal: v),
+            ),
+            iconBg: const Color(0xFF7DB5FF),
+            hint: tr('settings.includeRetired.desc'),
+          ),
+        ]),
+        _SettingsGroup([
+          _settingAction(
+            'currency',
+            'settings.currencySymbol',
+            Icons.wallet_rounded,
+            _editSettingsCurrency,
+            navigation: true,
+            iconBg: const Color(0xFFFFDC65),
+            value: s.currencyUnit,
+          ),
+          _settingChoice(
+            'decimalPlaces',
+            'settings.decimalPlaces',
+            Icons.numbers_rounded,
+            s.decimalPlaces,
+            const [0, 1, 2, 3],
+            (value) => tlf('{count} 位', {'count': '$value'}),
+            (value) => store.updateSettings(
+              store.settings.copyWith(decimalPlaces: value),
+            ),
+            iconBg: const Color(0xFF98E0FF),
+          ),
+          _settingSwitch(
+            'thousands',
+            'settings.thousands',
+            Icons.format_list_numbered_rounded,
+            s.useThousandsSeparator,
+            (v) => store.updateSettings(
+              store.settings.copyWith(useThousandsSeparator: v),
+            ),
+            iconBg: _SettingsPage.format.iconBg,
+          ),
+          _settingChoice(
+            'duration',
+            'settings.durationDisplay',
+            Icons.timelapse_rounded,
+            s.durationMode,
+            DurationMode.values,
+            durationModeLabel,
+            (v) =>
+                store.updateSettings(store.settings.copyWith(durationMode: v)),
+          ),
+        ], title: tr('settings.displayFormat')),
+        _SettingsGroup([
+          _SettingsEntry(
+            'formatPreview',
+            tr('settings.formatPreview'),
+            (_) => const _SettingsFormatPreview(),
+          ),
+        ]),
+      ];
+    case _SettingsPage.stickers:
+      return [
+        _SettingsGroup([
+          _settingChoice(
+            'stickerMode',
+            'settings.stickerMode',
+            Icons.auto_fix_high_rounded,
+            s.stickerEngineMode,
+            StickerEngineMode.values,
+            (v) => v.localizedLabel,
+            (v) {
+              final next = store.settings.copyWith(stickerEngineMode: v);
+              store.updateSettings(next);
+              unawaited(
+                NativeBridge.setStickerEngineConfig(
+                  mode: v.name,
+                  keepCandidates: next.keepStickerCandidates,
+                ),
+              );
+            },
+            iconBg: _SettingsPage.stickers.iconBg,
+            aliases: ['AI', 'ML Kit'],
+          ),
+          _settingSwitch(
+            'keepCandidates',
+            'settings.keepCandidates',
+            Icons.collections_outlined,
+            s.keepStickerCandidates,
+            (v) {
+              final next = store.settings.copyWith(keepStickerCandidates: v);
+              store.updateSettings(next);
+              unawaited(
+                NativeBridge.setStickerEngineConfig(
+                  mode: next.stickerEngineMode.name,
+                  keepCandidates: v,
+                ),
+              );
+            },
+            iconBg: const Color(0xFFBDEB7E),
+          ),
+          _SettingsEntry(
+            'subjectStatus',
+            tr('settings.subjectStatus'),
+            (_) => const SubjectSegmentationStatusRow(),
+          ),
+        ]),
+      ];
+    case _SettingsPage.backup:
+      return const [];
+    case _SettingsPage.cloud:
+      return [
+        _SettingsGroup([
+          _settingAction(
+            'cloudProvider',
+            'settings.cloudProvider',
+            Icons.cloud_outlined,
+            showCloudSyncEditor,
+            navigation: true,
+            value: cloud.providerLabel,
+          ),
+          if (cloud.enabled) ...[
+            _settingSwitch(
+              'cloudAutoUpload',
+              'settings.cloudAutoUpload',
+              Icons.upload_outlined,
+              cloud.autoUploadOnSave,
+              store.setCloudAutoUpload,
+              enabled: !store.cloudCredentialsUnavailable,
+              hint: store.cloudCredentialsUnavailable
+                  ? tr('store.credentialsReadFailed')
+                  : null,
+            ),
+            if (cloud.autoUploadOnSave)
+              _SettingsEntry(
+                'cloudAutoStatus',
+                tr('settings.cloudAutoStatus'),
+                (_) => CloudBackupStatusRow(
+                  cloud: cloud,
+                  onReview: cloudBusy || runCloud == null
+                      ? null
+                      : () => unawaited(runCloud(store.uploadCloudBackup)),
+                ),
+              ),
+            _settingSwitch(
+              'cloudOnLaunch',
+              'settings.cloudOnLaunch',
+              Icons.download_done_rounded,
+              cloud.syncOnLaunch,
+              store.setCloudSyncOnLaunch,
+              enabled: !store.cloudCredentialsUnavailable,
+              hint: store.cloudCredentialsUnavailable
+                  ? tr('store.credentialsReadFailed')
+                  : null,
+            ),
+          ],
+        ]),
+        if (cloud.enabled)
+          _SettingsGroup([
+            _settingAction(
+              'cloudTest',
+              'settings.cloudTest',
+              Icons.wifi_tethering_rounded,
+              cloudBusy
+                  ? null
+                  : (_) async {
+                      await runCloud?.call(store.testCloudConnection);
+                    },
+            ),
+            _settingAction(
+              'cloudUpload',
+              'settings.cloudUpload',
+              Icons.cloud_upload_outlined,
+              cloudBusy
+                  ? null
+                  : (_) async {
+                      await runCloud?.call(store.uploadCloudBackup);
+                    },
+            ),
+            _settingAction(
+              'cloudRestore',
+              'settings.cloudRestore',
+              Icons.cloud_download_outlined,
+              cloudBusy
+                  ? null
+                  : (context) async {
+                      final confirmed = await showConfirmDialog(
+                        context,
+                        title: tr('settings.cloudRestore'),
+                        message: tr('settings.cloudRestoreWarning'),
+                      );
+                      if (confirmed == true && context.mounted)
+                        await runCloud?.call(store.downloadCloudBackup);
+                    },
+            ),
+            if (store.cloudConflict != null)
+              _settingAction(
+                'cloudConflict',
+                'settings.cloudConflict',
+                Icons.warning_amber_rounded,
+                showCloudConflictDialog,
+              ),
+          ]),
+      ];
+    case _SettingsPage.export:
+      return [
+        _SettingsGroup([
+          _settingAction(
+            'reportCsv',
+            'native.exportCsv',
+            Icons.table_chart_outlined,
+            (context) => _settingsNativeAction(
+              context,
+              () => NativeBridge.exportTextFileResult(
+                fileName: 'valora_assets_' + dateStamp() + '.csv',
+                text: buildAssetsCsv(store),
+                mimeType: 'text/csv',
+              ),
+              success: tr('common.csvExported'),
+            ),
+          ),
+          _settingAction(
+            'reportMarkdown',
+            'native.exportMd',
+            Icons.description_outlined,
+            showReportExportSheet,
+            navigation: true,
+          ),
+        ]),
+      ];
+    case _SettingsPage.reminders:
+      return [
+        _SettingsGroup([
+          _settingSwitch(
+            'remindersEnabled',
+            'settings.remindersEnabled',
+            Icons.notifications_outlined,
+            s.reminderEnabled,
+            (v) => store.updateSettings(
+              store.settings.copyWith(reminderEnabled: v),
+            ),
+            iconBg: _SettingsPage.reminders.iconBg,
+          ),
+          _SettingsEntry(
+            'reminderStatus',
+            tr('settings.reminderStatus'),
+            (_) => ReminderStatusRow(
+              refreshKey: [
+                s.reminderEnabled,
+                store.persistenceRevision,
+              ].join(':'),
+            ),
+          ),
+          _settingAction(
+            'notificationPermission',
+            'auto.requestPerm',
+            Icons.verified_outlined,
+            (context) => _settingsNativeAction(
+              context,
+              NativeBridge.requestNotificationPermissionResult,
+            ),
+          ),
+          _settingAction(
+            'notificationSettings',
+            'auto.openNotifSettings',
+            Icons.settings_outlined,
+            (context) => _settingsNativeAction(
+              context,
+              NativeBridge.openNotificationSettingsResult,
+            ),
+          ),
+        ]),
+      ];
+    case _SettingsPage.devices:
+      return [
+        _SettingsGroup([
+          _settingAction(
+            'refreshWidgets',
+            'native.widgetRefresh',
+            Icons.widgets_outlined,
+            (context) => _settingsNativeAction(context, () {
+              final averageDailyCost = store.getAverageDailyCost();
+              return NativeBridge.updateHomeWidgetResult(
+                assetCount: store.assets.length,
+                wishCount: store.wishes.where((item) => !item.archived).length,
+                totalAssetValue: store.getTotalAssetValue(),
+                averageDailyCost: averageDailyCost,
+                currency: s.currencyUnit,
+                servingCount: store.statusCount(AssetStatus.serving),
+                retiredCount: store.statusCount(AssetStatus.retired),
+                soldCount: store.statusCount(AssetStatus.sold),
+                dueSoonCount: store.dueSoonAssetCount(),
+                leakCount: store.walletLeakCount(
+                  limit: 99,
+                  averageDailyCost: averageDailyCost,
+                ),
+                snapshotCount: store.snapshots.length,
+                targets: kAllWidgetRefreshTargets,
+              );
+            }, success: tr('native.widgetRefreshed')),
+          ),
+          _settingAction(
+            'shortcuts',
+            'auto.createShortcut',
+            Icons.add_to_home_screen_rounded,
+            (context) => _settingsNativeAction(
+              context,
+              NativeBridge.createShortcutsResult,
+              success: tr('auto.shortcutCreated'),
+              failure: tr('auto.shortcutFailed'),
+            ),
+          ),
+        ]),
+      ];
+    case _SettingsPage.diagnostics:
+      return [
+        _SettingsGroup([
+          _settingAction(
+            'hapticTest',
+            'native.hapticTest',
+            Icons.touch_app_outlined,
+            (context) {
+              successHaptic();
+              showNativeSnack(context, tr('native.hapticTriggered'));
+            },
+          ),
+          _settingAction(
+            'reminderTest',
+            'auto.testReminder',
+            Icons.alarm_rounded,
+            (context) => _settingsNativeAction(
+              context,
+              () => NativeBridge.scheduleNotificationResult(
+                title: tr('auto.notifTitle'),
+                text: tr('auto.notifBody'),
+                delayMillis: 60000,
+              ),
+              success: tr('auto.testScheduled'),
+              failure: tr('auto.testFailed'),
+            ),
+          ),
+          _settingAction(
+            'sharedIntent',
+            'system.readIntent',
+            Icons.call_received_rounded,
+            (context) async {
+              final result = await NativeBridge.getInitialIntentInfoResult();
+              if (!context.mounted || showNativeBridgeFailure(context, result))
+                return;
+              final info = result.value;
+              showNativeSnack(
+                context,
+                info == null || info.isEmpty ? tr('system.noShareData') : info,
+              );
+            },
+          ),
+        ]),
+      ];
   }
+}
+
+Future<void> _settingsNativeAction<T>(
+  BuildContext context,
+  Future<NativeBridgeResult<T>> Function() operation, {
+  String? success,
+  String? failure,
+}) async {
+  final result = await operation();
+  if (!context.mounted || showNativeBridgeFailure(context, result)) return;
+  if (result.isCancelled) return;
+  final message = result.value == false ? failure : success;
+  if (message != null) showNativeSnack(context, message);
+}
+
+Future<void> _openSettingsContent(
+  BuildContext context,
+  String name,
+  String title,
+  Widget child,
+) async {
+  final route = _valoraFocusedRoute<void>(
+    _ValoraSubpage(
+      child: _SettingsScroll(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_SettingsRouteHeading(title), child],
+        ),
+      ),
+    ),
+    'settings/' + name,
+  );
+  await Navigator.of(context).push(route);
+  await route.completed;
 }
 
 Future<void> showCloudConflictDialog(BuildContext context) async {
@@ -725,6 +1636,7 @@ Future<void> showCloudConflictDialog(BuildContext context) async {
   final remote = conflict.remoteResult.remoteSummary;
   final action = await showDialog<String>(
     context: context,
+    animationStyle: _valoraDialogAnimationStyle(context),
     builder: (dialogContext) => AlertDialog(
       title: Text(tl('云端版本冲突')),
       content: SingleChildScrollView(
@@ -735,10 +1647,12 @@ Future<void> showCloudConflictDialog(BuildContext context) async {
             Text(tl('为避免静默覆盖，上传已停止。请明确选择保留本机或从云端恢复。')),
             const SizedBox(height: 14),
             Text(
-                '${tl('本机摘要')}：${local.assets} ${tl('项资产')} · ${local.wishes} ${tl('个心愿')}'),
+              '${tl('本机摘要')}：${local.assets} ${tl('项资产')} · ${local.wishes} ${tl('个心愿')}',
+            ),
             if (remote != null)
               Text(
-                  '${tl('云端摘要')}：${remote.assets} ${tl('项资产')} · ${remote.wishes} ${tl('个心愿')}'),
+                '${tl('云端摘要')}：${remote.assets} ${tl('项资产')} · ${remote.wishes} ${tl('个心愿')}',
+              ),
             if (conflict.remoteResult.etag != null)
               Text('${tl('云端 ETag')}：${conflict.remoteResult.etag}'),
           ],
@@ -765,354 +1679,403 @@ Future<void> showCloudConflictDialog(BuildContext context) async {
   }
 }
 
-Future<bool?> showConfirmDialog(BuildContext context,
-    {required String title, required String message}) {
+Future<bool?> showConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
   return showDialog<bool>(
     context: context,
+    animationStyle: _valoraDialogAnimationStyle(context),
     builder: (context) => AlertDialog(
       title: Text(title),
       content: Text(message),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('common.cancel'))),
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(tr('common.cancel')),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tl('继续'))),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(tl('继续')),
+        ),
       ],
     ),
   );
 }
 
-void showCloudSyncEditor(BuildContext context) {
+Future<void> showCloudSyncEditor(BuildContext context) async {
   final store = context.store;
   final current = store.settings.cloudSync;
   var provider = current.provider;
   final urlCtl = TextEditingController(
-      text: current.serverUrl.isEmpty
-          ? defaultCloudServerUrl(provider)
-          : current.serverUrl);
+    text: current.serverUrl.isEmpty
+        ? defaultCloudServerUrl(provider)
+        : current.serverUrl,
+  );
   final userCtl = TextEditingController();
   final passCtl = TextEditingController();
   final pathCtl = TextEditingController(text: current.remotePath);
-  appSheet(
-    context,
-    title: tr('settings.cloudSync'),
-    subtitle: tl('WebDAV 已可直接上传/读取 JSON 备份；坚果云和 Nextcloud 本质也是 WebDAV 端点。'),
-    child: StatefulBuilder(builder: (context, setLocal) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        RoundedSelectField<CloudSyncProvider>(
-          label: tl('同步方案'),
-          value: provider,
-          options: CloudSyncProvider.values
-              .map((e) =>
-                  SelectOption(value: e, label: cloudSyncProviderLabel(e)))
-              .toList(),
-          onChanged: (v) {
-            provider = v;
-            final preset = defaultCloudServerUrl(v);
-            if (preset.isNotEmpty &&
-                (urlCtl.text.trim().isEmpty ||
-                    urlCtl.text.contains('example.com') ||
-                    urlCtl.text.contains('your-nextcloud')))
-              urlCtl.text = preset;
-            setLocal(() {});
-          },
-        ),
-        const SizedBox(height: 10),
-        TextField(
-            controller: urlCtl,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-                labelText: tl('服务器地址'),
-                hintText: 'https://dav.example.com/dav/')),
-        const SizedBox(height: 10),
-        TextField(
-            controller: userCtl,
-            decoration: InputDecoration(
-                labelText: tl('账号 / 用户名'),
-                hintText: current.hasCredentials ? tl('留空以保留已保存凭据') : null)),
-        const SizedBox(height: 10),
-        TextField(
-            controller: passCtl,
-            obscureText: true,
-            decoration: InputDecoration(
-                labelText: tl('密码 / 应用专用密码'),
-                hintText: current.hasCredentials ? tl('不会回显；重新输入以替换') : null)),
-        if (current.hasCredentials) ...[
-          const SizedBox(height: 8),
-          Text(
-            tl('凭据已安全保存，不会回显密码；两项留空即可保留'),
-            style: TextStyle(
-                fontSize: 12, height: 1.38, color: kMuted.withOpacity(.95)),
-          ),
-        ],
-        const SizedBox(height: 10),
-        TextField(
-            controller: pathCtl,
-            decoration: InputDecoration(
-                labelText: tl('云端文件路径'), hintText: 'zhipu/zhipu_backup.json')),
-        const SizedBox(height: 10),
-        Text(tl('提示：坚果云通常要使用“应用密码”；Nextcloud 地址一般类似 /remote.php/dav/files/用户名/。账号和密码使用 Android Keystore 保护，不会进入 JSON、剪贴板或云端备份。'),
-            style: TextStyle(
-                fontSize: 12, height: 1.38, color: kMuted.withOpacity(.95))),
-        const SizedBox(height: 14),
-        FilledButton.icon(
-          onPressed: () async {
-            final next = current.copyWith(
-              provider: provider,
-              serverUrl: urlCtl.text.trim(),
-              username: userCtl.text.trim().isEmpty && passCtl.text.isEmpty
-                  ? current.username
-                  : userCtl.text.trim(),
-              password: userCtl.text.isEmpty && passCtl.text.isEmpty
-                  ? current.password
-                  : passCtl.text,
-              remotePath: pathCtl.text.trim().isEmpty
-                  ? 'zhipu/zhipu_backup.json'
-                  : pathCtl.text.trim(),
-            );
-            await store.updateCloudSyncSettings(next);
-            if (context.mounted) {
-              Navigator.pop(context);
-              showNativeSnack(context, tl('云端同步设置已保存'));
-            }
-          },
-          icon: const Icon(Icons.check_rounded),
-          label: Text(tl('保存云端设置')),
-        ),
-        if (current.hasCredentials) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () async {
-              await store.clearCloudCredentials();
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              showNativeSnack(context, tl('已清除安全凭据'));
-            },
-            icon: const Icon(Icons.lock_reset_rounded),
-            label: Text(tl('清除已保存凭据')),
-          ),
-        ],
-      ]);
-    }),
-  );
-}
-
-class SettingsTabBar extends StatelessWidget {
-  final _SettingsTab value;
-  final ValueChanged<_SettingsTab> onChanged;
-  const SettingsTabBar(
-      {super.key, required this.value, required this.onChanged});
-  @override
-  Widget build(BuildContext context) {
-    final dark = context.isDark;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-          children: _SettingsTab.values.map((item) {
-        final active = item == value;
-        return Padding(
-          padding: const EdgeInsets.only(right: 7),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => onChanged(item),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              constraints: const BoxConstraints(minWidth: 58),
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active
-                    ? (dark ? Colors.white.withOpacity(.16) : kText)
-                    : (dark
-                        ? Colors.white.withOpacity(.045)
-                        : Colors.white.withOpacity(.78)),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                    color: active
-                        ? Colors.white.withOpacity(dark ? .12 : 0)
-                        : Colors.white.withOpacity(dark ? .07 : .55)),
-                boxShadow: active && !dark
-                    ? [
-                        BoxShadow(
-                            color: Colors.black.withOpacity(.10),
-                            blurRadius: 16,
-                            offset: const Offset(0, 8))
-                      ]
-                    : const [],
+  try {
+    await _openSettingsContent(
+      context,
+      'cloud-provider',
+      tr('settings.cloudProvider'),
+      StatefulBuilder(
+        builder: (context, setLocal) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RoundedSelectField<CloudSyncProvider>(
+                label: tl('同步方案'),
+                value: provider,
+                options: CloudSyncProvider.values
+                    .map(
+                      (e) => SelectOption(
+                        value: e,
+                        label: cloudSyncProviderLabel(e),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  provider = v;
+                  final preset = defaultCloudServerUrl(v);
+                  if (preset.isNotEmpty &&
+                      (urlCtl.text.trim().isEmpty ||
+                          urlCtl.text.contains('example.com') ||
+                          urlCtl.text.contains('your-nextcloud')))
+                    urlCtl.text = preset;
+                  setLocal(() {});
+                },
               ),
-              child: Text(_settingsTabLabel(item),
-                  maxLines: 1,
+              const SizedBox(height: 10),
+              TextField(
+                controller: urlCtl,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: tl('服务器地址'),
+                  hintText: 'https://dav.example.com/dav/',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: userCtl,
+                decoration: InputDecoration(
+                  labelText: tl('账号 / 用户名'),
+                  hintText: current.hasCredentials ? tl('留空以保留已保存凭据') : null,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: passCtl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: tl('密码 / 应用专用密码'),
+                  hintText: current.hasCredentials ? tl('不会回显；重新输入以替换') : null,
+                ),
+              ),
+              if (store.cloudCredentialsUnavailable) ...[
+                const SizedBox(height: 8),
+                Text(
+                  store.cloudCredentialsUnavailableMessage,
                   style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.normal,
-                      color: active ? Colors.white : kMuted)),
-            ),
-          ),
-        );
-      }).toList()),
+                    fontSize: 12,
+                    height: 1.38,
+                    color: kMuted.withValues(alpha: .95),
+                  ),
+                ),
+              ] else if (current.hasCredentials) ...[
+                const SizedBox(height: 8),
+                Text(
+                  tl('凭据已安全保存，不会回显密码；两项留空即可保留'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.38,
+                    color: kMuted.withOpacity(.95),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              TextField(
+                controller: pathCtl,
+                decoration: InputDecoration(
+                  labelText: tl('云端文件路径'),
+                  hintText: 'zhipu/zhipu_backup.json',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tl(
+                  '提示：坚果云通常要使用“应用密码”；Nextcloud 地址一般类似 /remote.php/dav/files/用户名/。账号和密码使用 Android Keystore 保护，不会进入 JSON、剪贴板或云端备份。',
+                ),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.38,
+                  color: kMuted.withOpacity(.95),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () async {
+                  final next = current.copyWith(
+                    provider: provider,
+                    serverUrl: urlCtl.text.trim(),
+                    username:
+                        userCtl.text.trim().isEmpty && passCtl.text.isEmpty
+                        ? current.username
+                        : userCtl.text.trim(),
+                    password:
+                        userCtl.text.trim().isEmpty && passCtl.text.isEmpty
+                        ? current.password
+                        : passCtl.text,
+                    remotePath: pathCtl.text.trim().isEmpty
+                        ? 'zhipu/zhipu_backup.json'
+                        : pathCtl.text.trim(),
+                  );
+                  try {
+                    await store.updateCloudSyncSettings(next);
+                  } catch (_) {
+                    if (context.mounted) {
+                      showNativeSnack(
+                        context,
+                        store.cloudCredentialsUnavailable
+                            ? store.cloudCredentialsUnavailableMessage
+                            : tr('store.credentialsSaveFailed'),
+                      );
+                    }
+                    return;
+                  }
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    showNativeSnack(context, tl('云端同步设置已保存'));
+                  }
+                },
+                icon: const Icon(Icons.check_rounded),
+                label: Text(tl('保存云端设置')),
+              ),
+              if (current.hasCredentials ||
+                  store.cloudCredentialsUnavailable) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    try {
+                      await store.clearCloudCredentials();
+                    } catch (_) {
+                      if (context.mounted) {
+                        showNativeSnack(
+                          context,
+                          tr('store.credentialsClearFailed'),
+                        );
+                      }
+                      return;
+                    }
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    showNativeSnack(context, tl('已清除安全凭据'));
+                  },
+                  icon: const Icon(Icons.lock_reset_rounded),
+                  label: Text(tl('清除已保存凭据')),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
     );
+  } finally {
+    urlCtl.dispose();
+    userCtl.dispose();
+    passCtl.dispose();
+    pathCtl.dispose();
   }
 }
 
-class SettingsHeroCard extends StatelessWidget {
-  const SettingsHeroCard({super.key});
+class _SettingsLocalDataCard extends StatelessWidget {
+  const _SettingsLocalDataCard();
 
   @override
   Widget build(BuildContext context) {
     final store = context.store;
     final dark = context.isDark;
     final total = store.assets.length + store.wishes.length;
-    final primaryText = dark ? Colors.white.withOpacity(.94) : kText;
-    final secondaryText =
-        dark ? Colors.white.withOpacity(.62) : const Color(0x99141518);
+    final primaryText = dark ? Colors.white.withValues(alpha: .94) : kText;
+    final secondaryText = dark
+        ? Colors.white.withValues(alpha: .62)
+        : const Color(0x99141518);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: dark
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                    Color(0xFF0F3650),
-                    Color(0xFF0B2538),
-                    Color(0xFF071A28)
-                  ])
-            : const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                    Color(0xFF7CC6F2),
-                    Color(0xFFC8EBFF),
-                    Color(0xFFFFFFFF)
-                  ]),
-        border: Border.all(color: Colors.white.withOpacity(dark ? .08 : .46)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [Color(0xFF0F3650), Color(0xFF0B2538), Color(0xFF071A28)]
+              : const [Color(0xFF7CC6F2), Color(0xFFC8EBFF), Colors.white],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: dark ? .08 : .46),
+        ),
         boxShadow: [
           BoxShadow(
-              color: kBrand.withOpacity(dark ? .055 : .22),
-              blurRadius: 28,
-              offset: const Offset(0, 14))
+            color: kBrand.withValues(alpha: dark ? .055 : .22),
+            blurRadius: 28,
+            offset: const Offset(0, 14),
+          ),
         ],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tl('本机数据'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tl('本机数据'),
+            style: TextStyle(fontSize: 13, color: secondaryText),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '$total',
             style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.normal,
-                color: secondaryText)),
-        const SizedBox(height: 5),
-        Text('$total',
+              fontSize: 23,
+              height: 1,
+              letterSpacing: -1.2,
+              color: primaryText,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tl('资产与心愿记录保存在当前设备，备份后可随时恢复。'),
             style: TextStyle(
-                fontSize: 23,
-                height: .92,
-                fontWeight: FontWeight.normal,
-                letterSpacing: -1.2,
-                color: primaryText)),
-        const SizedBox(height: 6),
-        Text(tl('资产与心愿记录保存在当前设备，备份后可随时恢复。'),
-            style: TextStyle(
-                fontSize: 12.5,
-                height: 1.38,
-                color: secondaryText,
-                fontWeight: FontWeight.normal)),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(
-              child: SettingsMetricPill(
-                  value: '${store.categories.length}', label: tl('分类'))),
-          const SizedBox(width: 8),
-          Expanded(
-              child: SettingsMetricPill(
-                  value: '${store.tags.length}', label: tl('标签'))),
-          const SizedBox(width: 8),
-          Expanded(
-              child: SettingsMetricPill(
-                  value: '${store.snapshots.length}', label: tl('快照'))),
-        ]),
-      ]),
+              fontSize: 12.5,
+              height: 1.38,
+              color: secondaryText,
+            ),
+          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final metrics = [
+                _SettingsMetricPill('${store.categories.length}', tl('分类')),
+                _SettingsMetricPill('${store.tags.length}', tl('标签')),
+                _SettingsMetricPill('${store.snapshots.length}', tl('快照')),
+              ];
+              final pillWidth = 24 + MediaQuery.textScalerOf(context).scale(54);
+              if (constraints.maxWidth < pillWidth * metrics.length + 16) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: metrics,
+                );
+              }
+              return Row(
+                spacing: 8,
+                children: [for (final pill in metrics) Expanded(child: pill)],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
-class SettingsMetricPill extends StatelessWidget {
+class _SettingsMetricPill extends StatelessWidget {
+  const _SettingsMetricPill(this.value, this.label);
+
   final String value;
   final String label;
-  const SettingsMetricPill(
-      {super.key, required this.value, required this.label});
+
   @override
   Widget build(BuildContext context) {
     final dark = context.isDark;
     return Container(
-      height: 62,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: dark
-            ? Colors.white.withOpacity(.055)
-            : Colors.white.withOpacity(.54),
+        color: Colors.white.withValues(alpha: dark ? .055 : .54),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(dark ? .08 : .48)),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: dark ? .08 : .48),
+        ),
       ),
       child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value,
-                style: TextStyle(
-                    fontSize: 18,
-                    height: 1,
-                    fontWeight: FontWeight.normal,
-                    color: dark ? Colors.white.withOpacity(.92) : kText)),
-            const SizedBox(height: 5),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.normal,
-                    color: dark
-                        ? Colors.white.withOpacity(.56)
-                        : const Color(0x99141518))),
-          ]),
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 18,
+              height: 1,
+              color: dark ? Colors.white.withValues(alpha: .92) : kText,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: dark
+                  ? Colors.white.withValues(alpha: .56)
+                  : const Color(0x99141518),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class FormatPreviewCard extends StatelessWidget {
-  const FormatPreviewCard({super.key});
+class _SettingsFormatPreview extends StatelessWidget {
+  const _SettingsFormatPreview();
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store;
-    return AppCard(
-      padding: const EdgeInsets.all(14),
-      child: Row(children: [
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tl('显示预览'),
-              style: const TextStyle(
-                  color: kMuted, fontSize: 12, fontWeight: FontWeight.normal)),
-          const SizedBox(height: 6),
-          Text(money(12345.67, store.settings),
-              style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.normal,
-                  letterSpacing: -.4)),
-          const SizedBox(height: 5),
-          Text(
-              '${durationWithCalendarText(428, store.settings.durationMode)} · ${store.settings.useThousandsSeparator ? tl('千位分隔') : tl('无千位分隔')}',
-              style: const TextStyle(color: kMuted, fontSize: 12)),
-        ])),
-        Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-                color: kBrand.withOpacity(.18),
-                borderRadius: BorderRadius.circular(18)),
-            child: const Center(
-                child: Text('🏷️', style: TextStyle(fontSize: 26)))),
-      ]),
+    final settings = context.store.settings;
+    final duration = durationWithCalendarText(428, settings.durationMode);
+    final separator = settings.useThousandsSeparator ? tl('千位分隔') : tl('无千位分隔');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('settings.formatPreview'),
+                  style: const TextStyle(color: kMuted, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  money(12345.67, settings),
+                  style: const TextStyle(fontSize: 19, letterSpacing: -.4),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '$duration · $separator',
+                  style: const TextStyle(color: kMuted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          ExcludeSemantics(
+            child: Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: kBrand.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('🏷️', style: TextStyle(fontSize: 26)),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1120,61 +2083,120 @@ class FormatPreviewCard extends StatelessWidget {
 class SettingsSection extends StatelessWidget {
   final String title;
   final List<Widget> children;
-  const SettingsSection(
-      {super.key, required this.title, required this.children});
+  const SettingsSection({super.key, this.title = '', required this.children});
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 7),
-            child: Semantics(
-              header: true,
-              child: Text(title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      )),
-            )),
-        AppCard(
-            padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
-            child: Column(children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 48),
-                children[i],
-              ],
-            ])),
-      ]);
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 7),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: _settingsControlAccent(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 12),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var index = 0; index < children.length; index++) ...[
+                    if (index > 0)
+                      Divider(
+                        height: 1,
+                        indent: 50,
+                        color: (context.isDark ? Colors.white : kMuted)
+                            .withValues(alpha: .12),
+                      ),
+                    children[index],
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
+enum SettingRowValueStyle { pill, choice, readout }
+
 class SettingRow extends StatelessWidget {
+  final bool prominent;
   final IconData icon;
   final Color iconBg;
   final String label;
-  final String description;
+  final String? description;
+  final String? value;
+  final bool? showChevron;
+  final SettingRowValueStyle valueStyle;
+  final bool danger;
   final Widget? trailing;
   final VoidCallback? onTap;
   final ValueChanged<BuildContext>? onMotionTap;
-  const SettingRow(
-      {super.key,
-      required this.icon,
-      required this.iconBg,
-      required this.label,
-      required this.description,
-      this.trailing,
-      this.onTap,
-      this.onMotionTap})
-      : assert(onTap == null || onMotionTap == null);
+  const SettingRow({
+    super.key,
+    this.prominent = false,
+    required this.icon,
+    required this.iconBg,
+    required this.label,
+    this.description,
+    this.value,
+    this.showChevron,
+    this.valueStyle = SettingRowValueStyle.pill,
+    this.danger = false,
+    this.trailing,
+    this.onTap,
+    this.onMotionTap,
+  }) : assert(onTap == null || onMotionTap == null);
   @override
   Widget build(BuildContext context) {
     final motionTap = onMotionTap;
     if (motionTap != null) {
       return ValoraMotionTrigger(
-          builder: (sourceContext) =>
-              _buildRow(sourceContext, () => motionTap(sourceContext)));
+        builder: (sourceContext) =>
+            _buildRow(sourceContext, () => motionTap(sourceContext)),
+      );
     }
     return _buildRow(context, onTap);
   }
 
   Widget _buildRow(BuildContext context, VoidCallback? callback) {
+    final dark = context.isDark;
+    final detail = description;
+    final colors = Theme.of(context).colorScheme;
+    final valueText = value;
+    final badge = valueText == null
+        ? null
+        : switch (valueStyle) {
+            SettingRowValueStyle.pill => ValuePill(valueText),
+            SettingRowValueStyle.choice => ValuePill(valueText, choice: true),
+            SettingRowValueStyle.readout => ValuePill(
+              valueText,
+              emphasized: true,
+            ),
+          };
+    final end =
+        trailing ??
+        ((showChevron ?? (callback != null)) &&
+                valueStyle != SettingRowValueStyle.choice
+            ? const Icon(Icons.chevron_right_rounded, color: kMuted, size: 22)
+            : null);
     return InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: callback == null
@@ -1185,48 +2207,106 @@ class SettingRow extends StatelessWidget {
             },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
-        child: Row(children: [
-          Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                  color: iconBg.withOpacity(context.isDark ? .18 : .35),
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon,
-                  size: 18,
-                  color: context.isDark
-                      ? Colors.white.withOpacity(.86)
-                      : (iconBg.computeLuminance() > .55
-                          ? kText.withOpacity(.78)
-                          : iconBg))),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(label,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final stackBadge =
+                badge != null &&
+                (constraints.maxWidth < 260 ||
+                    MediaQuery.textScalerOf(context).scale(12) > 16);
+            final showBelow = badge != null && detail != null && !stackBadge;
+            final row = Row(
+              children: [
+                Container(
+                  width: prominent ? 50 : 36,
+                  height: prominent ? 50 : 36,
+                  decoration: BoxDecoration(
+                    color:
+                        (danger
+                                ? colors.error
+                                : Color.lerp(iconBg, kBrand, .86)!)
+                            .withValues(alpha: dark ? .16 : .21),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: prominent ? 24 : 19,
+                    color: danger
+                        ? colors.error
+                        : dark
+                        ? kBrand
+                        : kDarkBlueSoft,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontWeight: FontWeight.normal,
+                          fontSize: prominent ? 16 : 15,
+                          letterSpacing: -.08,
+                          color: danger
+                              ? Theme.of(context).colorScheme.error
+                              : (dark
+                                    ? Colors.white.withValues(alpha: .92)
+                                    : kText),
+                        ),
+                      ),
+                      if (detail != null && !showBelow) ...[
+                        SizedBox(height: prominent ? 5 : 3),
+                        Text(
+                          detail,
+                          style: TextStyle(
+                            color: dark
+                                ? Colors.white60
+                                : const Color(0xFF71777F),
+                            fontSize: prominent ? 13 : 12,
+                            height: 1.38,
+                          ),
+                        ),
+                      ],
+                      if (badge != null && stackBadge) ...[
+                        const SizedBox(height: 5),
+                        badge,
+                      ],
+                    ],
+                  ),
+                ),
+                if (badge != null && !stackBadge) ...[
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth * .35,
+                    ),
+                    child: badge,
+                  ),
+                ],
+                if (end != null) ...[const SizedBox(width: 8), end],
+              ],
+            );
+            if (!showBelow) return row;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 48, top: 2),
+                  child: Text(
+                    detail,
                     style: TextStyle(
-                        fontWeight: FontWeight.normal,
-                        fontSize: 15,
-                        letterSpacing: -.08,
-                        color: context.isDark
-                            ? Colors.white.withOpacity(.92)
-                            : kText)),
-                const SizedBox(height: 2),
-                Text(description,
-                    softWrap: true,
-                    style: const TextStyle(
-                        color: kMuted,
-                        fontSize: 12,
-                        height: 1.32,
-                        fontWeight: FontWeight.normal)),
-              ])),
-          const SizedBox(width: 8),
-          trailing ??
-              (callback == null
-                  ? const SizedBox.shrink()
-                  : const Icon(Icons.chevron_right_rounded, color: kMuted)),
-        ]),
+                      color: dark ? Colors.white60 : const Color(0xFF71777F),
+                      fontSize: 12,
+                      height: 1.38,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -1236,57 +2316,125 @@ class SettingSwitchRow extends StatelessWidget {
   final IconData icon;
   final Color iconBg;
   final String label;
-  final String description;
+  final String? description;
   final bool value;
-  final ValueChanged<bool> onChanged;
-  const SettingSwitchRow(
-      {super.key,
-      required this.icon,
-      required this.iconBg,
-      required this.label,
-      required this.description,
-      required this.value,
-      required this.onChanged});
+  final ValueChanged<bool>? onChanged;
+  const SettingSwitchRow({
+    super.key,
+    required this.icon,
+    required this.iconBg,
+    required this.label,
+    this.description,
+    required this.value,
+    required this.onChanged,
+  });
+
   @override
   Widget build(BuildContext context) {
-    return SettingRow(
-      icon: icon,
-      iconBg: iconBg,
-      label: label,
-      description: description,
-      trailing: context.getInheritedWidgetOfExactType<AppScope>() != null &&
-              valoraUseSceneLiquidGlass(context) &&
-              valoraMotionTier(context) == ValoraMotionTier.full
-          ? SizedBox(
-              width: 70,
-              height: 48,
-              child: Semantics(
-                container: true,
-                label: label,
-                toggled: value,
-                onTap: () => onChanged(!value),
-                child: ExcludeSemantics(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onChanged(!value),
-                    child: Center(
-                      child: lge.LiquidGlassSwitch(
-                        value: value,
-                        onChanged: onChanged,
-                        activeColor: kBrandStrong,
-                        pixelRatio: .75,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          : Switch(
-              value: value,
-              onChanged: (v) {
-                tapHaptic();
-                onChanged(v);
-              }),
+    final change = onChanged;
+    void update(bool next) {
+      tapHaptic();
+      change?.call(next);
+    }
+
+    return MergeSemantics(
+      child: SettingRow(
+        icon: icon,
+        iconBg: iconBg,
+        label: label,
+        description: description,
+        onTap: change == null ? null : () => change(!value),
+        trailing: AnimatedOpacity(
+          duration: valoraMotionDuration(context, _ValoraMotion.control),
+          opacity: change == null ? .4 : 1,
+          child: Switch(
+            value: value,
+            onChanged: change == null ? null : update,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CloudBackupStatusRow extends StatefulWidget {
+  final CloudSyncSettings cloud;
+  final VoidCallback? onReview;
+
+  const CloudBackupStatusRow({super.key, required this.cloud, this.onReview});
+
+  @override
+  State<CloudBackupStatusRow> createState() => _CloudBackupStatusRowState();
+}
+
+class _CloudBackupStatusRowState extends State<CloudBackupStatusRow> {
+  late final StreamSubscription<void> _subscription;
+  String? _status;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = NativeBridge.cloudBackupStatusChanges.listen(
+      (_) => _refresh(),
+    );
+    unawaited(_refresh());
+  }
+
+  @override
+  void didUpdateWidget(covariant CloudBackupStatusRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.cloud;
+    final after = widget.cloud;
+    if (before.provider != after.provider ||
+        before.serverUrl != after.serverUrl ||
+        before.remotePath != after.remotePath ||
+        before.credentialBinding != after.credentialBinding) {
+      unawaited(_refresh());
+    }
+  }
+
+  Future<void> _refresh() async {
+    final request = ++_request;
+    final result = await const LocalSqliteStorage().loadCloudBackupStatus(
+      widget.cloud,
+    );
+    if (!mounted || request != _request) return;
+    final next = result == null
+        ? 'unavailable'
+        : (result['state']?.toString() ?? '');
+    if (_status != next) setState(() => _status = next);
+  }
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    final description = switch (status) {
+      null => tr('notification.statusPending'),
+      'conflict' => tr('settings.cloudAutoStatusConflict'),
+      'retrying' => tr('settings.cloudAutoStatusRetrying'),
+      'failed' => tr('settings.cloudAutoStatusFailed'),
+      'unavailable' => tr('settings.cloudAutoStatusUnavailable'),
+      _ => tr('settings.cloudAutoStatusReady'),
+    };
+    final canReview = status == 'conflict' || status == 'failed';
+    return Semantics(
+      liveRegion: true,
+      child: SettingRow(
+        icon: canReview ? Icons.cloud_off_rounded : Icons.cloud_done_outlined,
+        iconBg: canReview ? const Color(0xFFFFB49A) : const Color(0xFFC8EBFF),
+        label: tr('settings.cloudAutoStatus'),
+        description: description,
+        danger: canReview,
+        onTap: canReview ? widget.onReview : null,
+      ),
     );
   }
 }
@@ -1355,11 +2503,12 @@ class _ReminderStatusRowState extends State<ReminderStatusRow> {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: _ValoraBusyIndicator(strokeWidth: 2),
                 )
-              : ValuePill(
-                  '${result.value?['scheduledCount'] ?? 0}',
-                ),
+              : null,
+          value: result == null
+              ? null
+              : '${result.value?['scheduledCount'] ?? 0}',
         );
       },
     );
@@ -1386,6 +2535,8 @@ class _SubjectSegmentationStatusRowState
 
   String _statusLabel(NativeBridgeResult<Map<String, dynamic>> result) {
     if (result.isFailure) return tr('sticker.modelUnavailable');
+    if (result.value?['detail'] == 'not_checked')
+      return tr('settings.modelUnchecked');
     switch (result.value?['status']?.toString()) {
       case 'downloading':
         return tr('sticker.modelDownloading');
@@ -1413,11 +2564,12 @@ class _SubjectSegmentationStatusRowState
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: _ValoraBusyIndicator(strokeWidth: 2),
                 )
-              : ValuePill(
-                  result.value?['status']?.toString() ?? 'unavailable',
-                ),
+              : null,
+          value: result == null
+              ? null
+              : result.value?['status']?.toString() ?? 'unavailable',
         );
       },
     );
@@ -1430,7 +2582,6 @@ class SettingSliderRow extends StatefulWidget {
   final String label;
   final String description;
   final double value;
-  final String valueLabel;
   final ValueChanged<double> onChangeEnd;
 
   const SettingSliderRow({
@@ -1440,7 +2591,6 @@ class SettingSliderRow extends StatefulWidget {
     required this.label,
     required this.description,
     required this.value,
-    required this.valueLabel,
     required this.onChangeEnd,
   });
 
@@ -1449,181 +2599,131 @@ class SettingSliderRow extends StatefulWidget {
 }
 
 class _SettingSliderRowState extends State<SettingSliderRow> {
-  late double _draftValue;
+  static const _steps = 100;
 
-  @override
-  void initState() {
-    super.initState();
-    _draftValue = widget.value;
-  }
+  late double _draftValue = widget.value;
+  bool _adjusting = false;
 
   @override
   void didUpdateWidget(covariant SettingSliderRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value &&
-        (oldWidget.value - _draftValue).abs() < .005) {
+    if (!_adjusting && oldWidget.value != widget.value) {
       _draftValue = widget.value;
     }
   }
 
+  void _preview(double value) {
+    if (_draftValue != value) setState(() => _draftValue = value);
+  }
+
+  void _commit(double value) {
+    _adjusting = false;
+    final next = (value * _steps).round() / _steps;
+    _preview(next);
+    if (next != widget.value) widget.onChangeEnd(next);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 9, 2, 7),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: widget.iconBg.withOpacity(dark ? .18 : .35),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(widget.icon,
-                size: 18,
-                color: dark ? Colors.white.withOpacity(.86) : widget.iconBg),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.normal,
-                      fontSize: 15,
-                      letterSpacing: -.08,
-                      color: dark ? Colors.white.withOpacity(.92) : kText)),
-              const SizedBox(height: 2),
-              Text(widget.description,
-                  style: const TextStyle(
-                      color: kMuted,
-                      fontSize: 12,
-                      height: 1.32,
-                      fontWeight: FontWeight.normal)),
-            ]),
-          ),
-          ValuePill(((_draftValue - widget.value).abs() <= .005)
-              ? widget.valueLabel
-              : glassSoftnessLabel(_draftValue)),
-        ]),
+    final rangeStyle = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingRow(
+          icon: widget.icon,
+          iconBg: widget.iconBg,
+          label: widget.label,
+          description: widget.description,
+          value: '${(_draftValue * 100).round()}%',
+          valueStyle: SettingRowValueStyle.readout,
+        ),
         Padding(
-          padding: const EdgeInsets.only(left: 42, right: 2, top: 2),
-          child: ValoraAdaptiveSlider(
-            semanticLabel: widget.label,
-            value: _draftValue,
-            onChanged: (next) {
-              if ((next - _draftValue).abs() <= .005) return;
-              setState(() => _draftValue = next);
-            },
-            onChangeEnd: (next) {
-              _draftValue = next;
-              widget.onChangeEnd(next);
-            },
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+          child: Column(
+            children: [
+              ValoraAdaptiveSlider(
+                semanticLabel: widget.label,
+                value: _draftValue,
+                divisions: _steps,
+                onChangeStart: (_) => _adjusting = true,
+                onChanged: _preview,
+                onChangeEnd: _commit,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: 8,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        tr('settings.glassSoftness.clear'),
+                        style: rangeStyle,
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        tr('settings.glassSoftness.frosted'),
+                        style: rangeStyle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-      ]),
+      ],
     );
   }
 }
 
-String glassSoftnessLabel(double value) {
-  if (value < .34) return tr('settings.glassSoftness.clear');
-  if (value < .68) return tr('settings.glassSoftness.soft');
-  return tr('settings.glassSoftness.frosted');
-}
-
 class ValuePill extends StatelessWidget {
   final String text;
-  const ValuePill(this.text, {super.key});
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-            color: context.isDark
-                ? Colors.white.withOpacity(.06)
-                : const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(999)),
-        child: Text(text,
-            style: const TextStyle(
-                color: kMuted, fontSize: 12, fontWeight: FontWeight.normal)),
-      );
-}
-
-class MiniChoiceBar<T> extends StatelessWidget {
-  final T value;
-  final List<T> values;
-  final String Function(T) labelOf;
-  final ValueChanged<T> onChanged;
-  const MiniChoiceBar(
-      {super.key,
-      required this.value,
-      required this.values,
-      required this.labelOf,
-      required this.onChanged});
+  final bool choice, emphasized;
+  const ValuePill(
+    this.text, {
+    super.key,
+    this.choice = false,
+    this.emphasized = false,
+  });
   @override
   Widget build(BuildContext context) {
     final dark = context.isDark;
+    final color = emphasized
+        ? (dark ? kBrand : kDarkBlueSoft)
+        : dark
+        ? Colors.white70
+        : kText;
+    final label = Text(
+      text,
+      style: TextStyle(
+        color: color,
+        fontSize: 13,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: EdgeInsets.fromLTRB(11, 6, choice ? 6 : 11, 6),
       decoration: BoxDecoration(
-          color:
-              dark ? Colors.white.withOpacity(.055) : const Color(0xFFF3F4F6),
-          borderRadius: BorderRadius.circular(999)),
-      child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: values.map((item) {
-            final active = item == value;
-            return GestureDetector(
-              onTap: () {
-                tapHaptic();
-                onChanged(item);
-              },
-              child: Semantics(
-                button: true,
-                label: labelOf(item),
-                selected: active,
-                onTap: () => onChanged(item),
-                child: ValoraMinimumTouchTarget(
-                  minWidth: values.length >= 3 ? 46 : 56,
-                  child: AnimatedContainer(
-                    duration: valoraMotionDuration(
-                        context, const Duration(milliseconds: 150),
-                        reduced: const Duration(milliseconds: 90)),
-                    width: values.length >= 3 ? 46 : 56,
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? (dark
-                              ? Colors.white.withOpacity(.14)
-                              : Colors.white)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: active && !dark
-                          ? [
-                              BoxShadow(
-                                  color: Colors.black.withOpacity(.05),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2))
-                            ]
-                          : null,
-                    ),
-                    child: Text(labelOf(item),
-                        maxLines: 1,
-                        overflow: TextOverflow.fade,
-                        softWrap: false,
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.normal,
-                            color: active
-                                ? (dark ? Colors.white.withOpacity(.92) : kText)
-                                : kMuted)),
-                  ),
-                ),
-              ),
-            );
-          }).toList()),
+        color: emphasized
+            ? kBrand.withValues(alpha: .23)
+            : dark
+            ? Colors.white.withValues(alpha: .07)
+            : kSoft,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: choice
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: label),
+                const SizedBox(width: 3),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: color),
+              ],
+            )
+          : label,
     );
   }
 }
@@ -1652,59 +2752,45 @@ String durationModeLabel(DurationMode value) {
   }
 }
 
-void showCurrencyDialog(BuildContext context) {
-  final ctl = TextEditingController(text: context.store.settings.currencyUnit);
-  showDialog(
-      context: context,
-      builder: (d) => AlertDialog(
-              title: Text(tr('settings.currencySymbol')),
-              content: TextField(
-                  controller: ctl,
-                  decoration:
-                      InputDecoration(labelText: tl('例如 ¥ / \$ / RMB'))),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(d),
-                    child: Text(tr('common.cancel'))),
-                FilledButton(
-                    onPressed: () {
-                      context.store.updateSettings(context.store.settings
-                          .copyWith(
-                              currencyUnit: ctl.text.trim().isEmpty
-                                  ? '¥'
-                                  : ctl.text.trim()));
-                      Navigator.pop(d);
-                    },
-                    child: Text(tr('common.save')))
-              ]));
-}
-
-void showDecimalDialog(BuildContext context) {
-  final ctl = TextEditingController(
-      text: context.store.settings.decimalPlaces.toString());
-  showDialog(
-      context: context,
-      builder: (d) => AlertDialog(
-              title: Text(tr('settings.decimalPlaces')),
-              content: TextField(
-                  controller: ctl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '0-3')),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(d),
-                    child: Text(tr('common.cancel'))),
-                FilledButton(
-                    onPressed: () {
-                      context.store.updateSettings(context.store.settings
-                          .copyWith(
-                              decimalPlaces: asInt(ctl.text, fallback: 2)
-                                  .clamp(0, 3)
-                                  .toInt()));
-                      Navigator.pop(d);
-                    },
-                    child: Text(tr('common.save')))
-              ]));
+Future<void> _editSettingsCurrency(BuildContext context) async {
+  final store = context.store;
+  var draft = store.settings.currencyUnit;
+  final result = await _showValoraBottomSheet<String>(
+    context,
+    title: tr('settings.currencySymbol'),
+    builder: (sheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          initialValue: draft,
+          decoration: InputDecoration(labelText: tl('例如 ¥ / \$ / RMB')),
+          textInputAction: TextInputAction.done,
+          onChanged: (value) => draft = value,
+          onFieldSubmitted: (value) => Navigator.pop(sheet, value),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(sheet),
+              child: Text(tr('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(sheet, draft),
+              child: Text(tr('common.save')),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+  if (result == null || !context.mounted) return;
+  final value = result.trim();
+  store.updateSettings(
+    store.settings.copyWith(currencyUnit: value.isEmpty ? '¥' : value),
+  );
 }
 
 const List<String> _smartCategoryIcons = [
@@ -1779,7 +2865,7 @@ const List<String> _smartCategoryIcons = [
   '⭐',
   '❤️',
   '🔥',
-  '✨'
+  '✨',
 ];
 
 const List<String> _smartColorPalette = [
@@ -1796,7 +2882,7 @@ const List<String> _smartColorPalette = [
   '#A78BFA',
   '#818CF8',
   '#94A3B8',
-  '#111827'
+  '#111827',
 ];
 
 const Map<String, String> _categoryIconKeywords = {
@@ -1899,10 +2985,11 @@ String _suggestColor(String raw) {
       _smartColorPalette.length];
 }
 
-Widget _smartColorPicker(
-    {required BuildContext context,
-    required String value,
-    required ValueChanged<String> onChanged}) {
+Widget _smartColorPicker({
+  required BuildContext context,
+  required String value,
+  required ValueChanged<String> onChanged,
+}) {
   return Wrap(
     spacing: 10,
     runSpacing: 10,
@@ -1915,22 +3002,25 @@ Widget _smartColorPicker(
           onChanged(hex);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: _ValoraMotion.spatial(context, _ValoraMotion.control),
+          curve: _ValoraMotion.ease,
           width: active ? 42 : 36,
           height: active ? 42 : 36,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: parseColor(hex),
             border: Border.all(
-                color: active
-                    ? (context.isDark ? Colors.white : kText)
-                    : Colors.white.withOpacity(.92),
-                width: active ? 3 : 2),
+              color: active
+                  ? (context.isDark ? Colors.white : kText)
+                  : Colors.white.withOpacity(.92),
+              width: active ? 3 : 2,
+            ),
             boxShadow: [
               BoxShadow(
-                  color: parseColor(hex).withOpacity(.28),
-                  blurRadius: 14,
-                  offset: const Offset(0, 7))
+                color: parseColor(hex).withOpacity(.28),
+                blurRadius: 14,
+                offset: const Offset(0, 7),
+              ),
             ],
           ),
           child: active
@@ -1942,27 +3032,34 @@ Widget _smartColorPicker(
   );
 }
 
-Widget _smartIconPicker(
-    {required String value, required ValueChanged<String> onChanged}) {
-  return Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: _smartCategoryIcons.map((item) {
-      final active = item == value;
-      return ChoiceChip(
-        label: Text(item, style: const TextStyle(fontSize: 19)),
-        selected: active,
-        onSelected: (_) {
-          tapHaptic();
-          onChanged(item);
-        },
-      );
-    }).toList(),
+Widget _smartIconPicker({
+  required String value,
+  required ValueChanged<String> onChanged,
+}) {
+  return Builder(
+    builder: (context) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _smartCategoryIcons.map((item) {
+        final active = item == value;
+        return ChoiceChip(
+          chipAnimationStyle: _ValoraMotion.chipStyle(context),
+          label: Text(item, style: const TextStyle(fontSize: 19)),
+          selected: active,
+          onSelected: (_) {
+            tapHaptic();
+            onChanged(item);
+          },
+        );
+      }).toList(),
+    ),
   );
 }
 
-Widget _customIconInput(
-    {required String value, required ValueChanged<String> onChanged}) {
+Widget _customIconInput({
+  required String value,
+  required ValueChanged<String> onChanged,
+}) {
   final ctl = TextEditingController(text: value);
   return TextField(
     controller: ctl,
@@ -1978,19 +3075,26 @@ Widget _customIconInput(
   );
 }
 
-Widget _presetChip(
-    {required String icon,
-    required String label,
-    required VoidCallback onTap}) {
-  return ActionChip(
-    avatar: Text(icon),
-    label: Text(label),
-    onPressed: onTap,
+Widget _presetChip({
+  required String icon,
+  required String label,
+  required VoidCallback onTap,
+}) {
+  return Builder(
+    builder: (context) => ActionChip(
+      chipAnimationStyle: _ValoraMotion.chipStyle(context),
+      avatar: Text(icon),
+      label: Text(label),
+      onPressed: onTap,
+    ),
   );
 }
 
-void showSmartCategoryCreateSheet(BuildContext context,
-    {String? initialName, ValueChanged<String>? onCreated}) {
+void showSmartCategoryCreateSheet(
+  BuildContext context, {
+  String? initialName,
+  ValueChanged<String>? onCreated,
+}) {
   final store = context.store;
   final ctl = TextEditingController(text: initialName?.trim() ?? '');
   var iconValue = _suggestCategoryIcon(ctl.text);
@@ -2015,133 +3119,176 @@ void showSmartCategoryCreateSheet(BuildContext context,
     });
   }
 
-  appSheet(context, title: tl('新增分类'), subtitle: tl('不用手动输入颜色或图标，直接点选即可。'),
-      child: StatefulBuilder(builder: (sheetContext, setLocal) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Container(
-            width: 50,
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: parseColor(colorValue),
-                borderRadius: BorderRadius.circular(17)),
-            child: Text(iconValue, style: const TextStyle(fontSize: 24))),
-        const SizedBox(width: 12),
-        Expanded(
-            child: TextField(
-                controller: ctl,
-                autofocus: true,
-                decoration: InputDecoration(
-                    labelText: tl('分类名称，例如 电子数码 / 学习办公 / 家居生活')),
-                onChanged: (v) => applyName(v, setLocal))),
-      ]),
-      const SizedBox(height: 12),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        _presetChip(
-            icon: '💻',
-            label: tl('电子数码'),
-            onTap: () => applyPreset('电子数码', setLocal)),
-        _presetChip(
-            icon: '🎧',
-            label: tl('影音娱乐'),
-            onTap: () => applyPreset('影音娱乐', setLocal)),
-        _presetChip(
-            icon: '📷',
-            label: tl('影像创作'),
-            onTap: () => applyPreset('影像创作', setLocal)),
-        _presetChip(
-            icon: '🎮',
-            label: tl('游戏兴趣'),
-            onTap: () => applyPreset('游戏兴趣', setLocal)),
-        _presetChip(
-            icon: '📚',
-            label: tl('学习办公'),
-            onTap: () => applyPreset('学习办公', setLocal)),
-        _presetChip(
-            icon: '👕',
-            label: tl('穿搭配饰'),
-            onTap: () => applyPreset('穿搭配饰', setLocal)),
-        _presetChip(
-            icon: '🏠',
-            label: tl('家居生活'),
-            onTap: () => applyPreset('家居生活', setLocal)),
-        _presetChip(
-            icon: '🚗',
-            label: tl('出行交通'),
-            onTap: () => applyPreset('出行交通', setLocal)),
-        _presetChip(
-            icon: '🏃',
-            label: tl('健康运动'),
-            onTap: () => applyPreset('健康运动', setLocal)),
-        _presetChip(
-            icon: '🧰',
-            label: tl('工具维修'),
-            onTap: () => applyPreset('工具维修', setLocal)),
-        _presetChip(
-            icon: '⭐',
-            label: tl('收藏纪念'),
-            onTap: () => applyPreset('收藏纪念', setLocal)),
-        _presetChip(
-            icon: '💳',
-            label: tl('软件服务'),
-            onTap: () => applyPreset('软件服务', setLocal)),
-      ]),
-      const SizedBox(height: 14),
-      SectionLabel(tl('图标')),
-      _smartIconPicker(
-          value: iconValue,
-          onChanged: (v) => setLocal(() {
+  appSheet(
+    context,
+    title: tl('新增分类'),
+    subtitle: tl('不用手动输入颜色或图标，直接点选即可。'),
+    child: StatefulBuilder(
+      builder: (sheetContext, setLocal) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: parseColor(colorValue),
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                  child: Text(iconValue, style: const TextStyle(fontSize: 24)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: ctl,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: tl('分类名称，例如 电子数码 / 学习办公 / 家居生活'),
+                    ),
+                    onChanged: (v) => applyName(v, setLocal),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _presetChip(
+                  icon: '💻',
+                  label: tl('电子数码'),
+                  onTap: () => applyPreset('电子数码', setLocal),
+                ),
+                _presetChip(
+                  icon: '🎧',
+                  label: tl('影音娱乐'),
+                  onTap: () => applyPreset('影音娱乐', setLocal),
+                ),
+                _presetChip(
+                  icon: '📷',
+                  label: tl('影像创作'),
+                  onTap: () => applyPreset('影像创作', setLocal),
+                ),
+                _presetChip(
+                  icon: '🎮',
+                  label: tl('游戏兴趣'),
+                  onTap: () => applyPreset('游戏兴趣', setLocal),
+                ),
+                _presetChip(
+                  icon: '📚',
+                  label: tl('学习办公'),
+                  onTap: () => applyPreset('学习办公', setLocal),
+                ),
+                _presetChip(
+                  icon: '👕',
+                  label: tl('穿搭配饰'),
+                  onTap: () => applyPreset('穿搭配饰', setLocal),
+                ),
+                _presetChip(
+                  icon: '🏠',
+                  label: tl('家居生活'),
+                  onTap: () => applyPreset('家居生活', setLocal),
+                ),
+                _presetChip(
+                  icon: '🚗',
+                  label: tl('出行交通'),
+                  onTap: () => applyPreset('出行交通', setLocal),
+                ),
+                _presetChip(
+                  icon: '🏃',
+                  label: tl('健康运动'),
+                  onTap: () => applyPreset('健康运动', setLocal),
+                ),
+                _presetChip(
+                  icon: '🧰',
+                  label: tl('工具维修'),
+                  onTap: () => applyPreset('工具维修', setLocal),
+                ),
+                _presetChip(
+                  icon: '⭐',
+                  label: tl('收藏纪念'),
+                  onTap: () => applyPreset('收藏纪念', setLocal),
+                ),
+                _presetChip(
+                  icon: '💳',
+                  label: tl('软件服务'),
+                  onTap: () => applyPreset('软件服务', setLocal),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SectionLabel(tl('图标')),
+            _smartIconPicker(
+              value: iconValue,
+              onChanged: (v) => setLocal(() {
                 iconValue = v;
                 manualIcon = true;
-              })),
-      const SizedBox(height: 10),
-      _customIconInput(
-          value: iconValue,
-          onChanged: (v) => setLocal(() {
+              }),
+            ),
+            const SizedBox(height: 10),
+            _customIconInput(
+              value: iconValue,
+              onChanged: (v) => setLocal(() {
                 iconValue = v;
                 manualIcon = true;
-              })),
-      const SizedBox(height: 14),
-      SectionLabel(tl('颜色')),
-      _smartColorPicker(
-          context: sheetContext,
-          value: colorValue,
-          onChanged: (v) => setLocal(() {
+              }),
+            ),
+            const SizedBox(height: 14),
+            SectionLabel(tl('颜色')),
+            _smartColorPicker(
+              context: sheetContext,
+              value: colorValue,
+              onChanged: (v) => setLocal(() {
                 colorValue = v;
                 manualColor = true;
-              })),
-      const SizedBox(height: 16),
-      SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-              onPressed: () async {
-                final label =
-                    ctl.text.trim().isEmpty ? tl('新分类') : ctl.text.trim();
-                final now = dateTimeStorageText(DateTime.now());
-                final id = newId('cat');
-                await store.upsertCategory(Category(
-                  id: id,
-                  name: label,
-                  icon: iconValue,
-                  color: colorValue,
-                  sortOrder: store.categories.length,
-                  createdAt: now,
-                  updatedAt: now,
-                ));
-                if (!sheetContext.mounted) return;
-                successHaptic();
-                Navigator.pop(sheetContext);
-                onCreated?.call(id);
-              },
-              icon: const Icon(Icons.check_rounded),
-              label: Text(tl('创建并选中')))),
-    ]);
-  }));
+              }),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  final label = ctl.text.trim().isEmpty
+                      ? tl('新分类')
+                      : ctl.text.trim();
+                  final now = dateTimeStorageText(DateTime.now());
+                  final id = newId('cat');
+                  await store.upsertCategory(
+                    Category(
+                      id: id,
+                      name: label,
+                      icon: iconValue,
+                      color: colorValue,
+                      sortOrder: store.categories.length,
+                      createdAt: now,
+                      updatedAt: now,
+                    ),
+                  );
+                  if (!sheetContext.mounted) return;
+                  successHaptic();
+                  Navigator.pop(sheetContext);
+                  onCreated?.call(id);
+                },
+                icon: const Icon(Icons.check_rounded),
+                label: Text(tl('创建并选中')),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
-void showSmartTagCreateSheet(BuildContext context,
-    {String? initialName, ValueChanged<String>? onCreated}) {
+void showSmartTagCreateSheet(
+  BuildContext context, {
+  String? initialName,
+  ValueChanged<String>? onCreated,
+}) {
   final store = context.store;
   final ctl = TextEditingController(text: initialName?.trim() ?? '');
   var colorValue = _suggestColor(ctl.text);
@@ -2155,94 +3302,129 @@ void showSmartTagCreateSheet(BuildContext context,
     });
   }
 
-  appSheet(context, title: tl('新增标签'), subtitle: tl('不用手动输入颜色，直接从色板选择。'),
-      child: StatefulBuilder(builder: (sheetContext, setLocal) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        CircleAvatar(
-            backgroundColor: parseColor(colorValue),
-            child:
-                const Icon(Icons.sell_rounded, color: Colors.white, size: 18)),
-        const SizedBox(width: 12),
-        Expanded(
-            child: TextField(
-                controller: ctl,
-                autofocus: true,
-                decoration:
-                    InputDecoration(labelText: tl('标签名称，例如 通勤 / 收藏 / 维修')),
-                onChanged: (v) => setLocal(() {
+  appSheet(
+    context,
+    title: tl('新增标签'),
+    subtitle: tl('不用手动输入颜色，直接从色板选择。'),
+    child: StatefulBuilder(
+      builder: (sheetContext, setLocal) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: parseColor(colorValue),
+                  child: const Icon(
+                    Icons.sell_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: ctl,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: tl('标签名称，例如 通勤 / 收藏 / 维修'),
+                    ),
+                    onChanged: (v) => setLocal(() {
                       if (!manualColor) colorValue = _suggestColor(v);
-                    }))),
-      ]),
-      const SizedBox(height: 12),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        _presetChip(
-            icon: '🚇',
-            label: tl('通勤'),
-            onTap: () => applyPreset('通勤', setLocal)),
-        _presetChip(
-            icon: '💼',
-            label: tl('办公'),
-            onTap: () => applyPreset('办公', setLocal)),
-        _presetChip(
-            icon: '📚',
-            label: tl('学习'),
-            onTap: () => applyPreset('学习', setLocal)),
-        _presetChip(
-            icon: '⭐',
-            label: tl('收藏'),
-            onTap: () => applyPreset('收藏', setLocal)),
-        _presetChip(
-            icon: '🧰',
-            label: tl('维修'),
-            onTap: () => applyPreset('维修', setLocal)),
-        _presetChip(
-            icon: '🕰️',
-            label: tl('长期持有'),
-            onTap: () => applyPreset('长期持有', setLocal)),
-      ]),
-      const SizedBox(height: 14),
-      SectionLabel(tl('颜色')),
-      _smartColorPicker(
-          context: sheetContext,
-          value: colorValue,
-          onChanged: (v) => setLocal(() {
+                    }),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _presetChip(
+                  icon: '🚇',
+                  label: tl('通勤'),
+                  onTap: () => applyPreset('通勤', setLocal),
+                ),
+                _presetChip(
+                  icon: '💼',
+                  label: tl('办公'),
+                  onTap: () => applyPreset('办公', setLocal),
+                ),
+                _presetChip(
+                  icon: '📚',
+                  label: tl('学习'),
+                  onTap: () => applyPreset('学习', setLocal),
+                ),
+                _presetChip(
+                  icon: '⭐',
+                  label: tl('收藏'),
+                  onTap: () => applyPreset('收藏', setLocal),
+                ),
+                _presetChip(
+                  icon: '🧰',
+                  label: tl('维修'),
+                  onTap: () => applyPreset('维修', setLocal),
+                ),
+                _presetChip(
+                  icon: '🕰️',
+                  label: tl('长期持有'),
+                  onTap: () => applyPreset('长期持有', setLocal),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SectionLabel(tl('颜色')),
+            _smartColorPicker(
+              context: sheetContext,
+              value: colorValue,
+              onChanged: (v) => setLocal(() {
                 colorValue = v;
                 manualColor = true;
-              })),
-      const SizedBox(height: 16),
-      SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-              onPressed: () async {
-                final label =
-                    ctl.text.trim().isEmpty ? tl('新标签') : ctl.text.trim();
-                final now = dateTimeStorageText(DateTime.now());
-                final id = newId('tag');
-                await store.upsertTag(Tag(
-                    id: id,
-                    name: label,
-                    color: colorValue,
-                    sortOrder: store.tags.length,
-                    createdAt: now,
-                    updatedAt: now));
-                if (!sheetContext.mounted) return;
-                successHaptic();
-                Navigator.pop(sheetContext);
-                onCreated?.call(label);
-              },
-              icon: const Icon(Icons.check_rounded),
-              label: Text(tl('创建并加入')))),
-    ]);
-  }));
+              }),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  final label = ctl.text.trim().isEmpty
+                      ? tl('新标签')
+                      : ctl.text.trim();
+                  final now = dateTimeStorageText(DateTime.now());
+                  final id = newId('tag');
+                  await store.upsertTag(
+                    Tag(
+                      id: id,
+                      name: label,
+                      color: colorValue,
+                      sortOrder: store.tags.length,
+                      createdAt: now,
+                      updatedAt: now,
+                    ),
+                  );
+                  if (!sheetContext.mounted) return;
+                  successHaptic();
+                  Navigator.pop(sheetContext);
+                  onCreated?.call(label);
+                },
+                icon: const Icon(Icons.check_rounded),
+                label: Text(tl('创建并加入')),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
-void showCategoryManager(BuildContext context) {
-  appSheet(context,
-      title: tr('settings.categoryManage'),
-      subtitle: tl('分类建议按大类管理，例如电子数码、影音娱乐、学习办公，而不是为每个手机/电脑单独建类。'),
-      child: const CategoryManager());
-}
+Future<void> showCategoryManager(BuildContext context) => _openSettingsContent(
+  context,
+  'categories',
+  tr('settings.categoryManage'),
+  const CategoryManager(),
+);
 
 class CategoryManager extends StatefulWidget {
   const CategoryManager({super.key});
@@ -2285,15 +3467,17 @@ class _CategoryManagerState extends State<CategoryManager> {
     final store = context.store;
     final now = dateTimeStorageText(DateTime.now());
     final label = name.text.trim().isEmpty ? tl('新分类') : name.text.trim();
-    await store.upsertCategory(Category(
-      id: newId('cat'),
-      name: label,
-      icon: selectedIcon,
-      color: selectedColor,
-      sortOrder: store.categories.length,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    await store.upsertCategory(
+      Category(
+        id: newId('cat'),
+        name: label,
+        icon: selectedIcon,
+        color: selectedColor,
+        sortOrder: store.categories.length,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
     name.clear();
     selectedIcon = '📦';
     selectedColor = '#7cc6f2';
@@ -2307,220 +3491,302 @@ class _CategoryManagerState extends State<CategoryManager> {
     final ctl = TextEditingController(text: category.name);
     var iconValue = category.icon;
     var colorValue = category.color;
-    appSheet(sourceContext,
-        title: tl('编辑分类'), subtitle: tl('直接点选图标和颜色，不需要手动输入十六进制色值。'),
-        child: StatefulBuilder(builder: (context, setLocal) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          CircleAvatar(
-              backgroundColor: parseColor(colorValue),
-              child: Text(iconValue, style: const TextStyle(fontSize: 20))),
-          const SizedBox(width: 12),
-          Expanded(
-              child: TextField(
-                  controller: ctl,
-                  decoration: InputDecoration(labelText: tl('分类名称')),
-                  onChanged: (v) => setLocal(() {
+    appSheet(
+      sourceContext,
+      title: tl('编辑分类'),
+      subtitle: tl('直接点选图标和颜色，不需要手动输入十六进制色值。'),
+      child: StatefulBuilder(
+        builder: (context, setLocal) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: parseColor(colorValue),
+                    child: Text(
+                      iconValue,
+                      style: const TextStyle(fontSize: 20),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: ctl,
+                      decoration: InputDecoration(labelText: tl('分类名称')),
+                      onChanged: (v) => setLocal(() {
                         iconValue = _suggestCategoryIcon(v);
                         colorValue = _suggestColor(v);
-                      }))),
-        ]),
-        const SizedBox(height: 14),
-        SectionLabel(tl('图标')),
-        _smartIconPicker(
-            value: iconValue, onChanged: (v) => setLocal(() => iconValue = v)),
-        const SizedBox(height: 10),
-        _customIconInput(
-            value: iconValue, onChanged: (v) => setLocal(() => iconValue = v)),
-        const SizedBox(height: 14),
-        SectionLabel(tl('颜色')),
-        _smartColorPicker(
-            context: context,
-            value: colorValue,
-            onChanged: (v) => setLocal(() => colorValue = v)),
-        const SizedBox(height: 16),
-        SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-                onPressed: () async {
-                  await context.store.upsertCategory(category.copyWith(
-                      name: ctl.text.trim().isEmpty
-                          ? category.name
-                          : ctl.text.trim(),
-                      icon: iconValue,
-                      color: colorValue));
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  setState(() {});
-                },
-                icon: const Icon(Icons.check_rounded),
-                label: Text(tl('保存分类')))),
-      ]);
-    }));
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SectionLabel(tl('图标')),
+              _smartIconPicker(
+                value: iconValue,
+                onChanged: (v) => setLocal(() => iconValue = v),
+              ),
+              const SizedBox(height: 10),
+              _customIconInput(
+                value: iconValue,
+                onChanged: (v) => setLocal(() => iconValue = v),
+              ),
+              const SizedBox(height: 14),
+              SectionLabel(tl('颜色')),
+              _smartColorPicker(
+                context: context,
+                value: colorValue,
+                onChanged: (v) => setLocal(() => colorValue = v),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    await context.store.upsertCategory(
+                      category.copyWith(
+                        name: ctl.text.trim().isEmpty
+                            ? category.name
+                            : ctl.text.trim(),
+                        icon: iconValue,
+                        color: colorValue,
+                      ),
+                    );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    setState(() {});
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: Text(tl('保存分类')),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final store = context.store;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
             color: context.isDark
                 ? Colors.white.withOpacity(.05)
                 : const Color(0xFFF6F9FC),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-                color: context.isDark ? Colors.white10 : Colors.black12)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  await context.store.applyRecommendedCategorySystem();
-                  if (!context.mounted) return;
-                  successHaptic();
-                  setState(() {});
-                  showNativeSnack(context, tl('已应用推荐大类，并迁移手机/电脑等旧小类'));
-                },
-                icon: const Icon(Icons.auto_awesome_rounded),
-                label: Text(tl('应用推荐分类体系')),
-              )),
-          const SizedBox(height: 12),
-          Row(children: [
-            Container(
-                width: 50,
-                height: 50,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: parseColor(selectedColor),
-                    borderRadius: BorderRadius.circular(17)),
-                child:
-                    Text(selectedIcon, style: const TextStyle(fontSize: 24))),
-            const SizedBox(width: 12),
-            Expanded(
-                child: TextField(
-                    controller: name,
-                    decoration: InputDecoration(
-                        labelText: tl('分类名称，例如 电子数码 / 学习办公 / 家居生活')),
-                    onChanged: (v) => setState(() => applyNameSuggestion(v)))),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: addCategory, child: Text(tr('common.add'))),
-          ]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            _presetChip(
-                icon: '💻',
-                label: tl('电子数码'),
-                onTap: () => applyPreset('电子数码')),
-            _presetChip(
-                icon: '🎧',
-                label: tl('影音娱乐'),
-                onTap: () => applyPreset('影音娱乐')),
-            _presetChip(
-                icon: '📷',
-                label: tl('影像创作'),
-                onTap: () => applyPreset('影像创作')),
-            _presetChip(
-                icon: '🎮',
-                label: tl('游戏兴趣'),
-                onTap: () => applyPreset('游戏兴趣')),
-            _presetChip(
-                icon: '📚',
-                label: tl('学习办公'),
-                onTap: () => applyPreset('学习办公')),
-            _presetChip(
-                icon: '👕',
-                label: tl('穿搭配饰'),
-                onTap: () => applyPreset('穿搭配饰')),
-            _presetChip(
-                icon: '🏠',
-                label: tl('家居生活'),
-                onTap: () => applyPreset('家居生活')),
-            _presetChip(
-                icon: '🚗',
-                label: tl('出行交通'),
-                onTap: () => applyPreset('出行交通')),
-            _presetChip(
-                icon: '🏃',
-                label: tl('健康运动'),
-                onTap: () => applyPreset('健康运动')),
-            _presetChip(
-                icon: '🧰',
-                label: tl('工具维修'),
-                onTap: () => applyPreset('工具维修')),
-            _presetChip(
-                icon: '⭐', label: tl('收藏纪念'), onTap: () => applyPreset('收藏纪念')),
-            _presetChip(
-                icon: '💳',
-                label: tl('软件服务'),
-                onTap: () => applyPreset('软件服务')),
-          ]),
-          const SizedBox(height: 14),
-          SectionLabel(tl('直接选图标')),
-          _smartIconPicker(
-              value: selectedIcon,
-              onChanged: (v) => setState(() {
-                    selectedIcon = v;
-                    manualIcon = true;
-                  })),
-          const SizedBox(height: 10),
-          _customIconInput(
-              value: selectedIcon,
-              onChanged: (v) => setState(() {
-                    selectedIcon = v;
-                    manualIcon = true;
-                  })),
-          const SizedBox(height: 14),
-          SectionLabel(tl('直接选颜色')),
-          _smartColorPicker(
-              context: context,
-              value: selectedColor,
-              onChanged: (v) => setState(() {
-                    selectedColor = v;
-                    manualColor = true;
-                  })),
-        ]),
-      ),
-      const SizedBox(height: 16),
-      SectionLabel(tl('已有分类')),
-      if (store.categories.isEmpty)
-        Text(tl('还没有分类。'), style: const TextStyle(color: kMuted)),
-      ...store.categories.map((c) => ValoraMotionTrigger(
-          key: ValueKey('category-motion-${c.id}'),
-          builder: (sourceContext) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                    width: 44,
-                    height: 44,
+              color: context.isDark ? Colors.white10 : Colors.black12,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await context.store.applyRecommendedCategorySystem();
+                    if (!context.mounted) return;
+                    successHaptic();
+                    setState(() {});
+                    showNativeSnack(context, tl('已应用推荐大类，并迁移手机/电脑等旧小类'));
+                  },
+                  icon: const Icon(Icons.auto_awesome_rounded),
+                  label: Text(tl('应用推荐分类体系')),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                        color: parseColor(c.color).withOpacity(.92),
-                        borderRadius: BorderRadius.circular(15)),
-                    child: Text(c.icon, style: const TextStyle(fontSize: 21))),
-                title: Text(store.categoryName(c.id),
-                    style: const TextStyle(fontWeight: FontWeight.normal)),
-                subtitle: Text(c.color),
-                onTap: () => editCategory(sourceContext, c),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      color: parseColor(selectedColor),
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: Text(
+                      selectedIcon,
+                      style: const TextStyle(fontSize: 24),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: name,
+                      decoration: InputDecoration(
+                        labelText: tl('分类名称，例如 电子数码 / 学习办公 / 家居生活'),
+                      ),
+                      onChanged: (v) => setState(() => applyNameSuggestion(v)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: addCategory,
+                    child: Text(tr('common.add')),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _presetChip(
+                    icon: '💻',
+                    label: tl('电子数码'),
+                    onTap: () => applyPreset('电子数码'),
+                  ),
+                  _presetChip(
+                    icon: '🎧',
+                    label: tl('影音娱乐'),
+                    onTap: () => applyPreset('影音娱乐'),
+                  ),
+                  _presetChip(
+                    icon: '📷',
+                    label: tl('影像创作'),
+                    onTap: () => applyPreset('影像创作'),
+                  ),
+                  _presetChip(
+                    icon: '🎮',
+                    label: tl('游戏兴趣'),
+                    onTap: () => applyPreset('游戏兴趣'),
+                  ),
+                  _presetChip(
+                    icon: '📚',
+                    label: tl('学习办公'),
+                    onTap: () => applyPreset('学习办公'),
+                  ),
+                  _presetChip(
+                    icon: '👕',
+                    label: tl('穿搭配饰'),
+                    onTap: () => applyPreset('穿搭配饰'),
+                  ),
+                  _presetChip(
+                    icon: '🏠',
+                    label: tl('家居生活'),
+                    onTap: () => applyPreset('家居生活'),
+                  ),
+                  _presetChip(
+                    icon: '🚗',
+                    label: tl('出行交通'),
+                    onTap: () => applyPreset('出行交通'),
+                  ),
+                  _presetChip(
+                    icon: '🏃',
+                    label: tl('健康运动'),
+                    onTap: () => applyPreset('健康运动'),
+                  ),
+                  _presetChip(
+                    icon: '🧰',
+                    label: tl('工具维修'),
+                    onTap: () => applyPreset('工具维修'),
+                  ),
+                  _presetChip(
+                    icon: '⭐',
+                    label: tl('收藏纪念'),
+                    onTap: () => applyPreset('收藏纪念'),
+                  ),
+                  _presetChip(
+                    icon: '💳',
+                    label: tl('软件服务'),
+                    onTap: () => applyPreset('软件服务'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SectionLabel(tl('直接选图标')),
+              _smartIconPicker(
+                value: selectedIcon,
+                onChanged: (v) => setState(() {
+                  selectedIcon = v;
+                  manualIcon = true;
+                }),
+              ),
+              const SizedBox(height: 10),
+              _customIconInput(
+                value: selectedIcon,
+                onChanged: (v) => setState(() {
+                  selectedIcon = v;
+                  manualIcon = true;
+                }),
+              ),
+              const SizedBox(height: 14),
+              SectionLabel(tl('直接选颜色')),
+              _smartColorPicker(
+                context: context,
+                value: selectedColor,
+                onChanged: (v) => setState(() {
+                  selectedColor = v;
+                  manualColor = true;
+                }),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SectionLabel(tl('已有分类')),
+        if (store.categories.isEmpty)
+          Text(tl('还没有分类。'), style: const TextStyle(color: kMuted)),
+        ...store.categories.map(
+          (c) => ValoraMotionTrigger(
+            key: ValueKey('category-motion-${c.id}'),
+            builder: (sourceContext) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: parseColor(c.color).withOpacity(.92),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Text(c.icon, style: const TextStyle(fontSize: 21)),
+              ),
+              title: Text(
+                store.categoryName(c.id),
+                style: const TextStyle(fontWeight: FontWeight.normal),
+              ),
+              subtitle: Text(c.color),
+              onTap: () => editCategory(sourceContext, c),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   ValoraGlassIconButton(
-                      icon: Icons.edit_rounded,
-                      size: 36,
-                      tooltip: tl('编辑分类'),
-                      onTap: () => editCategory(sourceContext, c)),
+                    icon: Icons.edit_rounded,
+                    size: 36,
+                    tooltip: tl('编辑分类'),
+                    onTap: () => editCategory(sourceContext, c),
+                  ),
                   ValoraGlassIconButton(
-                      icon: Icons.delete_outline_rounded,
-                      size: 36,
-                      tooltip: tl('删除分类'),
-                      onTap: () => confirmDeleteCategory(context, c)),
-                ]),
-              ))),
-    ]);
+                    icon: Icons.delete_outline_rounded,
+                    size: 36,
+                    tooltip: tl('删除分类'),
+                    onTap: () => confirmDeleteCategory(context, c),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
 Future<void> confirmDeleteCategory(
-    BuildContext context, Category category) async {
+  BuildContext context,
+  Category category,
+) async {
   final store = context.store;
   final impact = store.categoryDeleteImpact(category.id);
   final confirmed = await showDestructiveActionSheet(
@@ -2538,12 +3804,12 @@ Future<void> confirmDeleteCategory(
   showUndoSnack(context, tr('delete.categoryUndo'));
 }
 
-void showTagManager(BuildContext context) {
-  appSheet(context,
-      title: tr('settings.tagsManage'),
-      subtitle: tl('标签适合描述场景，例如通勤、收藏、办公、长期持有。现在可以直接选颜色。'),
-      child: const TagManager());
-}
+Future<void> showTagManager(BuildContext context) => _openSettingsContent(
+  context,
+  'tags',
+  tr('settings.tagsManage'),
+  const TagManager(),
+);
 
 class TagManager extends StatefulWidget {
   const TagManager({super.key});
@@ -2577,13 +3843,16 @@ class _TagManagerState extends State<TagManager> {
     final store = context.store;
     final label = name.text.trim().isEmpty ? tl('新标签') : name.text.trim();
     final now = dateTimeStorageText(DateTime.now());
-    await store.upsertTag(Tag(
+    await store.upsertTag(
+      Tag(
         id: newId('tag'),
         name: label,
         color: selectedColor,
         sortOrder: store.tags.length,
         createdAt: now,
-        updatedAt: now));
+        updatedAt: now,
+      ),
+    );
     name.clear();
     selectedColor = '#7cc6f2';
     manualColor = false;
@@ -2594,136 +3863,215 @@ class _TagManagerState extends State<TagManager> {
   void editTag(BuildContext sourceContext, Tag tag) {
     final ctl = TextEditingController(text: tag.name);
     var colorValue = tag.color;
-    appSheet(sourceContext, title: tl('编辑标签'), subtitle: tl('直接选择颜色即可。'),
-        child: StatefulBuilder(builder: (context, setLocal) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          CircleAvatar(
-              backgroundColor: parseColor(colorValue),
-              child: const Icon(Icons.sell_rounded,
-                  color: Colors.white, size: 18)),
-          const SizedBox(width: 12),
-          Expanded(
-              child: TextField(
-                  controller: ctl,
-                  decoration: InputDecoration(labelText: tl('标签名称')),
-                  onChanged: (v) =>
-                      setLocal(() => colorValue = _suggestColor(v)))),
-        ]),
-        const SizedBox(height: 14),
-        SectionLabel(tl('颜色')),
-        _smartColorPicker(
-            context: context,
-            value: colorValue,
-            onChanged: (v) => setLocal(() => colorValue = v)),
-        const SizedBox(height: 16),
-        SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-                onPressed: () async {
-                  await context.store.upsertTag(tag.copyWith(
-                      name:
-                          ctl.text.trim().isEmpty ? tag.name : ctl.text.trim(),
-                      color: colorValue));
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  setState(() {});
-                },
-                icon: const Icon(Icons.check_rounded),
-                label: Text(tl('保存标签')))),
-      ]);
-    }));
+    appSheet(
+      sourceContext,
+      title: tl('编辑标签'),
+      subtitle: tl('直接选择颜色即可。'),
+      child: StatefulBuilder(
+        builder: (context, setLocal) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: parseColor(colorValue),
+                    child: const Icon(
+                      Icons.sell_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: ctl,
+                      decoration: InputDecoration(labelText: tl('标签名称')),
+                      onChanged: (v) =>
+                          setLocal(() => colorValue = _suggestColor(v)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SectionLabel(tl('颜色')),
+              _smartColorPicker(
+                context: context,
+                value: colorValue,
+                onChanged: (v) => setLocal(() => colorValue = v),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    await context.store.upsertTag(
+                      tag.copyWith(
+                        name: ctl.text.trim().isEmpty
+                            ? tag.name
+                            : ctl.text.trim(),
+                        color: colorValue,
+                      ),
+                    );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    setState(() {});
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: Text(tl('保存标签')),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final store = context.store;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
             color: context.isDark
                 ? Colors.white.withOpacity(.05)
                 : const Color(0xFFF6F9FC),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-                color: context.isDark ? Colors.white10 : Colors.black12)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(
-                backgroundColor: parseColor(selectedColor),
-                child: const Icon(Icons.sell_rounded,
-                    color: Colors.white, size: 18)),
-            const SizedBox(width: 12),
-            Expanded(
-                child: TextField(
-                    controller: name,
-                    decoration:
-                        InputDecoration(labelText: tl('标签名称，例如 通勤 / 收藏 / 办公')),
-                    onChanged: (v) => setState(() {
-                          if (!manualColor) selectedColor = _suggestColor(v);
-                        }))),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: addTag, child: Text(tr('common.add'))),
-          ]),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            _presetChip(
-                icon: '🚇', label: tl('通勤'), onTap: () => applyPreset('通勤')),
-            _presetChip(
-                icon: '💼', label: tl('办公'), onTap: () => applyPreset('办公')),
-            _presetChip(
-                icon: '📚', label: tl('学习'), onTap: () => applyPreset('学习')),
-            _presetChip(
-                icon: '⭐', label: tl('收藏'), onTap: () => applyPreset('收藏')),
-            _presetChip(
-                icon: '🧰', label: tl('维修'), onTap: () => applyPreset('维修')),
-            _presetChip(
-                icon: '🕰️',
-                label: tl('长期持有'),
-                onTap: () => applyPreset('长期持有')),
-          ]),
-          const SizedBox(height: 14),
-          SectionLabel(tl('直接选颜色')),
-          _smartColorPicker(
-              context: context,
-              value: selectedColor,
-              onChanged: (v) => setState(() {
-                    selectedColor = v;
-                    manualColor = true;
-                  })),
-        ]),
-      ),
-      const SizedBox(height: 16),
-      SectionLabel(tl('已有标签')),
-      if (store.tags.isEmpty)
-        Text(tl('还没有标签。'), style: const TextStyle(color: kMuted)),
-      ...store.tags.map((t) => ValoraMotionTrigger(
-          key: ValueKey('tag-motion-${t.id}'),
-          builder: (sourceContext) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                    backgroundColor: parseColor(t.color),
-                    child: const Icon(Icons.sell_rounded,
-                        color: Colors.white, size: 18)),
-                title: Text(store.tagName(t.id),
-                    style: const TextStyle(fontWeight: FontWeight.normal)),
-                subtitle: Text(t.color),
-                onTap: () => editTag(sourceContext, t),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              color: context.isDark ? Colors.white10 : Colors.black12,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: parseColor(selectedColor),
+                    child: const Icon(
+                      Icons.sell_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: name,
+                      decoration: InputDecoration(
+                        labelText: tl('标签名称，例如 通勤 / 收藏 / 办公'),
+                      ),
+                      onChanged: (v) => setState(() {
+                        if (!manualColor) selectedColor = _suggestColor(v);
+                      }),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: addTag,
+                    child: Text(tr('common.add')),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _presetChip(
+                    icon: '🚇',
+                    label: tl('通勤'),
+                    onTap: () => applyPreset('通勤'),
+                  ),
+                  _presetChip(
+                    icon: '💼',
+                    label: tl('办公'),
+                    onTap: () => applyPreset('办公'),
+                  ),
+                  _presetChip(
+                    icon: '📚',
+                    label: tl('学习'),
+                    onTap: () => applyPreset('学习'),
+                  ),
+                  _presetChip(
+                    icon: '⭐',
+                    label: tl('收藏'),
+                    onTap: () => applyPreset('收藏'),
+                  ),
+                  _presetChip(
+                    icon: '🧰',
+                    label: tl('维修'),
+                    onTap: () => applyPreset('维修'),
+                  ),
+                  _presetChip(
+                    icon: '🕰️',
+                    label: tl('长期持有'),
+                    onTap: () => applyPreset('长期持有'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SectionLabel(tl('直接选颜色')),
+              _smartColorPicker(
+                context: context,
+                value: selectedColor,
+                onChanged: (v) => setState(() {
+                  selectedColor = v;
+                  manualColor = true;
+                }),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SectionLabel(tl('已有标签')),
+        if (store.tags.isEmpty)
+          Text(tl('还没有标签。'), style: const TextStyle(color: kMuted)),
+        ...store.tags.map(
+          (t) => ValoraMotionTrigger(
+            key: ValueKey('tag-motion-${t.id}'),
+            builder: (sourceContext) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundColor: parseColor(t.color),
+                child: const Icon(
+                  Icons.sell_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              title: Text(
+                store.tagName(t.id),
+                style: const TextStyle(fontWeight: FontWeight.normal),
+              ),
+              subtitle: Text(t.color),
+              onTap: () => editTag(sourceContext, t),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   ValoraGlassIconButton(
-                      icon: Icons.edit_rounded,
-                      size: 36,
-                      tooltip: tl('编辑标签'),
-                      onTap: () => editTag(sourceContext, t)),
+                    icon: Icons.edit_rounded,
+                    size: 36,
+                    tooltip: tl('编辑标签'),
+                    onTap: () => editTag(sourceContext, t),
+                  ),
                   ValoraGlassIconButton(
-                      icon: Icons.delete_outline_rounded,
-                      size: 36,
-                      tooltip: tl('删除标签'),
-                      onTap: () => confirmDeleteTag(context, t)),
-                ]),
-              ))),
-    ]);
+                    icon: Icons.delete_outline_rounded,
+                    size: 36,
+                    tooltip: tl('删除标签'),
+                    onTap: () => confirmDeleteTag(context, t),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -2745,12 +4093,8 @@ Future<void> confirmDeleteTag(BuildContext context, Tag tag) async {
   showUndoSnack(context, tr('delete.tagUndo'));
 }
 
-void showBackupManager(BuildContext context) {
-  appSheet(context,
-      title: tr('settings.backupRestore'),
-      subtitle: tl('推荐使用完整资料包 ZIP 迁移；JSON 只包含文字数据，不包含封面/贴纸图片。'),
-      child: BackupManager());
-}
+void showBackupManager(BuildContext context) =>
+    _pushSettings(context, _SettingsPage.backup);
 
 class BackupManager extends StatefulWidget {
   const BackupManager({super.key});
@@ -2760,6 +4104,7 @@ class BackupManager extends StatefulWidget {
 
 class _BackupManagerState extends State<BackupManager> {
   final importCtl = TextEditingController();
+  bool _showJson = false;
 
   @override
   void dispose() {
@@ -2770,27 +4115,31 @@ class _BackupManagerState extends State<BackupManager> {
   void renameSnapshot(SnapshotRecord record) {
     final ctl = TextEditingController(text: record.label);
     showDialog(
-        context: context,
-        builder: (d) => AlertDialog(
-              title: Text(tl('重命名快照')),
-              content: TextField(
-                  controller: ctl,
-                  autofocus: true,
-                  decoration: InputDecoration(labelText: tl('快照名称'))),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(d),
-                    child: Text(tr('common.cancel'))),
-                FilledButton(
-                    onPressed: () async {
-                      await context.store.renameSnapshot(record.id, ctl.text);
-                      if (!context.mounted) return;
-                      Navigator.pop(d);
-                      setState(() {});
-                    },
-                    child: Text(tr('common.save'))),
-              ],
-            ));
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tl('重命名快照')),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          decoration: InputDecoration(labelText: tl('快照名称')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: Text(tr('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await context.store.renameSnapshot(record.id, ctl.text);
+              if (!context.mounted) return;
+              Navigator.pop(d);
+              setState(() {});
+            },
+            child: Text(tr('common.save')),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> confirmDeleteSnapshot(SnapshotRecord record) async {
@@ -2799,8 +4148,9 @@ class _BackupManagerState extends State<BackupManager> {
       context,
       title: tl('删除快照'),
       message: tlf('确定删除「{label}」吗？这个操作不会影响当前资产数据。', {'label': record.label}),
-      impactSummary:
-          destructiveImpactText(store.snapshotDeleteImpact(record.id)),
+      impactSummary: destructiveImpactText(
+        store.snapshotDeleteImpact(record.id),
+      ),
       actionLabel: tr('common.delete'),
     );
     if (confirmed != true || !mounted) return;
@@ -2824,204 +4174,298 @@ class _BackupManagerState extends State<BackupManager> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor:
-          valoraUseSceneLiquidGlass(context) ? Colors.transparent : null,
+      backgroundColor: valoraUseSceneLiquidGlass(context)
+          ? Colors.transparent
+          : null,
+      sheetAnimationStyle: _valoraSheetAnimationStyle(context),
       builder: (sheetContext) => ValoraGlassSheetSurface(
-          radius: 28,
-          child: Semantics(
-            container: true,
-            scopesRoute: true,
-            label: tr('destructive.snapshotPreview'),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(tr('destructive.snapshotPreview'),
-                    style: const TextStyle(
-                        fontSize: 19, fontWeight: FontWeight.normal)),
+        radius: 28,
+        child: Semantics(
+          container: true,
+          scopesRoute: true,
+          label: tr('destructive.snapshotPreview'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr('destructive.snapshotPreview'),
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.normal,
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Text(record.label,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: kMuted)),
+                Text(
+                  record.label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: kMuted),
+                ),
                 const SizedBox(height: 16),
                 if (!preview.isValid)
-                  Text(tr('destructive.snapshotInvalid'),
-                      style: const TextStyle(color: kMuted))
+                  Text(
+                    tr('destructive.snapshotInvalid'),
+                    style: const TextStyle(color: kMuted),
+                  )
                 else
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _previewPill(tr('compose.asset'), preview.assets),
-                      _previewPill(tr('compose.wish'), preview.wishes),
-                      _previewPill(tr('compose.category'), preview.categories),
-                      _previewPill(tr('compose.tags'), preview.tags),
                       _previewPill(
-                          tr('home.valueRecovery'), preview.recoveryRecords),
+                        context,
+                        tr('compose.asset'),
+                        preview.assets,
+                      ),
+                      _previewPill(context, tr('compose.wish'), preview.wishes),
+                      _previewPill(
+                        context,
+                        tr('compose.category'),
+                        preview.categories,
+                      ),
+                      _previewPill(context, tr('compose.tags'), preview.tags),
+                      _previewPill(
+                        context,
+                        tr('home.valueRecovery'),
+                        preview.recoveryRecords,
+                      ),
                     ],
                   ),
                 const SizedBox(height: 18),
-                Row(children: [
-                  Expanded(
+                Row(
+                  children: [
+                    Expanded(
                       child: OutlinedButton(
-                          onPressed: () => Navigator.pop(sheetContext, false),
-                          child: Text(tr('common.cancel')))),
-                  const SizedBox(width: 10),
-                  Expanded(
+                        onPressed: () => Navigator.pop(sheetContext, false),
+                        child: Text(tr('common.cancel')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: FilledButton(
-                          onPressed: preview.isValid
-                              ? () => Navigator.pop(sheetContext, true)
-                              : null,
-                          child: Text(tl('恢复快照')))),
-                ]),
-              ]),
+                        onPressed: preview.isValid
+                            ? () => Navigator.pop(sheetContext, true)
+                            : null,
+                        child: Text(tl('恢复快照')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          )),
+          ),
+        ),
+      ),
     );
     if (restore == true && mounted) await restoreSnapshot(record);
   }
 
-  Widget _previewPill(String label, int count) => Chip(
-        label: Text('$label $count'),
-        visualDensity: VisualDensity.compact,
-      );
+  Widget _previewPill(BuildContext context, String label, int count) => Chip(
+    chipAnimationStyle: _ValoraMotion.chipStyle(context),
+    label: Text('$label $count'),
+    visualDensity: VisualDensity.compact,
+  );
 
   @override
   Widget build(BuildContext context) {
     final store = context.store;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-              onPressed: () async => shareCompleteDataArchive(context),
-              icon: const Icon(Icons.archive_rounded),
-              label: Text(tl('分享完整资料包 ZIP')))),
-      const SizedBox(height: 8),
-      SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-              onPressed: () async => restoreDataArchiveFromPicker(context),
-              icon: const Icon(Icons.unarchive_rounded),
-              label: Text(tl('从完整资料包 ZIP 恢复')))),
-      const SizedBox(height: 12),
-      const Divider(height: 1),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-            child: OutlinedButton(
-                onPressed: () async {
-                  final result = await NativeBridge.writeClipboardResult(
-                      store.exportJson());
-                  if (!context.mounted) return;
-                  if (showNativeBridgeFailure(context, result)) return;
-                  showNativeSnack(context, tl('JSON 已复制到剪贴板'));
-                },
-                child: Text(tl('复制 JSON')))),
-        const SizedBox(width: 8),
-        Expanded(
-            child: FilledButton(
-                onPressed: () async {
-                  await store.createSnapshot(
-                      tlf('本机快照 {date}', {'date': dateText(DateTime.now())}));
-                  if (context.mounted) setState(() {});
-                },
-                child: Text(tl('创建快照')))),
-      ]),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(
-            child: OutlinedButton(
-                onPressed: () async {
-                  final result = await NativeBridge.exportTextFileResult(
-                      fileName: 'zhipu_backup_${dateStamp()}.json',
-                      text: store.exportJson(),
-                      mimeType: 'application/json');
-                  if (!context.mounted) return;
-                  if (showNativeBridgeFailure(context, result)) return;
-                  showNativeSnack(
-                      context,
-                      result.isCancelled || result.value == null
-                          ? tr('common.exportCancelled')
-                          : tl('已导出到系统文件'));
-                },
-                child: Text(tl('保存 JSON')))),
-        const SizedBox(width: 8),
-        Expanded(
-            child: OutlinedButton(
-                onPressed: () async {
-                  await NativeBridge.shareText(
-                      title: tlf(
-                          '{app} JSON 备份', {'app': appDisplayName(context)}),
-                      text: store.exportJson());
-                },
-                child: Text(tl('分享 JSON')))),
-      ]),
-      const SizedBox(height: 12),
-      SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-              onPressed: () async {
-                final result = await NativeBridge.importTextFileResult(
-                    mimeType: 'application/json');
-                if (!context.mounted) return;
-                if (showNativeBridgeFailure(context, result)) return;
-                if (result.value != null)
-                  setState(() => importCtl.text = result.value!);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsSection(
+          children: [
+            SettingRow(
+              icon: Icons.archive_rounded,
+              iconBg: const Color(0xFF8FD0F6),
+              label: tl('分享完整资料包 ZIP'),
+              showChevron: false,
+              onTap: () => shareCompleteDataArchive(context),
+            ),
+            SettingRow(
+              icon: Icons.unarchive_rounded,
+              iconBg: const Color(0xFFC8EBFF),
+              label: tl('从完整资料包 ZIP 恢复'),
+              showChevron: false,
+              onTap: () => restoreDataArchiveFromPicker(context),
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: tl('本机快照'),
+          children: [
+            SettingRow(
+              icon: Icons.add_rounded,
+              iconBg: const Color(0xFFD8E7FF),
+              label: tl('创建快照'),
+              showChevron: false,
+              onTap: () async {
+                await store.createSnapshot(
+                  tlf('本机快照 {date}', {'date': dateText(DateTime.now())}),
+                );
+                if (mounted) setState(() {});
               },
-              icon: const Icon(Icons.file_open_rounded),
-              label: Text(tl('从系统文件选择 JSON（纯数据）')))),
-      const SizedBox(height: 8),
-      TextField(
+            ),
+            if (store.snapshots.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
+                child: Text(
+                  tl('还没有快照。创建后可以在这里恢复、重命名或删除。'),
+                  style: const TextStyle(color: kMuted),
+                ),
+              ),
+            ...store.snapshots.map(
+              (s) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: kBrand.withOpacity(.16),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.history_rounded, color: kBrandStrong),
+                ),
+                title: Text(
+                  s.label,
+                  style: const TextStyle(fontWeight: FontWeight.normal),
+                ),
+                subtitle: Text(
+                  '${dateText(s.createdAt)} · ${s.createdAt.hour.toString().padLeft(2, '0')}:${s.createdAt.minute.toString().padLeft(2, '0')}',
+                ),
+                onTap: () => previewSnapshot(s),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'rename') renameSnapshot(s);
+                    if (value == 'delete') confirmDeleteSnapshot(s);
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'rename', child: Text(tl('重命名'))),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(tr('common.delete')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        SettingsSection(
+          children: [
+            Semantics(
+              expanded: _showJson,
+              child: SettingRow(
+                icon: Icons.data_object_rounded,
+                iconBg: const Color(0xFFD8E7FF),
+                label: 'JSON',
+                trailing: Icon(
+                  _showJson
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  color: kMuted,
+                ),
+                onTap: () => setState(() => _showJson = !_showJson),
+              ),
+            ),
+            if (_showJson) _jsonTools(store),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _jsonTools(AppStore store) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          tl('推荐使用完整资料包 ZIP 迁移；JSON 只包含文字数据，不包含封面/贴纸图片。'),
+          style: const TextStyle(color: kMuted),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            OutlinedButton(
+              onPressed: () async {
+                final json = checkedBackupJson(context, store);
+                if (json == null) return;
+                final result = await NativeBridge.writeClipboardResult(json);
+                if (!mounted || showNativeBridgeFailure(context, result))
+                  return;
+                showNativeSnack(context, tl('JSON 已复制到剪贴板'));
+              },
+              child: Text(tl('复制 JSON')),
+            ),
+            OutlinedButton(
+              onPressed: () async {
+                final json = checkedBackupJson(context, store);
+                if (json == null) return;
+                final result = await NativeBridge.exportTextFileResult(
+                  fileName: 'zhipu_backup_${dateStamp()}.json',
+                  text: json,
+                  mimeType: 'application/json',
+                );
+                if (!mounted || showNativeBridgeFailure(context, result))
+                  return;
+                showNativeSnack(
+                  context,
+                  result.isCancelled || result.value == null
+                      ? tr('common.exportCancelled')
+                      : tl('已导出到系统文件'),
+                );
+              },
+              child: Text(tl('保存 JSON')),
+            ),
+            OutlinedButton(
+              onPressed: () {
+                final json = checkedBackupJson(context, store);
+                if (json == null) return;
+                NativeBridge.shareText(
+                  title: tlf('{app} JSON 备份', {'app': appDisplayName(context)}),
+                  text: json,
+                );
+              },
+              child: Text(tl('分享 JSON')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final result = await NativeBridge.importTextFileResult(
+              mimeType: 'application/json',
+            );
+            if (!mounted || showNativeBridgeFailure(context, result)) return;
+            if (result.value case final text?) importCtl.text = text;
+          },
+          icon: const Icon(Icons.file_open_rounded),
+          label: Text(tl('从系统文件选择 JSON（纯数据）')),
+        ),
+        const SizedBox(height: 8),
+        TextField(
           controller: importCtl,
           minLines: 3,
           maxLines: 5,
-          decoration: InputDecoration(labelText: tl('粘贴 JSON 后覆盖恢复（不含图片）'))),
-      const SizedBox(height: 8),
-      OutlinedButton(
-          onPressed: () async {
-            await restoreJsonFromText(context, importCtl.text);
-          },
-          child: Text(tl('覆盖恢复'))),
-      const SizedBox(height: 16),
-      Row(children: [
-        Expanded(child: SectionLabel(tl('本机快照'))),
-        if (store.snapshots.isNotEmpty)
-          Text(tlf('{count} 份', {'count': '${store.snapshots.length}'}),
-              style: const TextStyle(color: kMuted, fontSize: 12)),
-      ]),
-      if (store.snapshots.isEmpty)
-        Text(tl('还没有快照。创建后可以在这里恢复、重命名或删除。'),
-            style: const TextStyle(color: kMuted)),
-      ...store.snapshots.map((s) => ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                    color: kBrand.withOpacity(.16),
-                    borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.history_rounded, color: kBrandStrong)),
-            title: Text(s.label,
-                style: const TextStyle(fontWeight: FontWeight.normal)),
-            subtitle: Text(
-                '${dateText(s.createdAt)} · ${s.createdAt.hour.toString().padLeft(2, '0')}:${s.createdAt.minute.toString().padLeft(2, '0')}'),
-            onTap: () => previewSnapshot(s),
-            trailing: PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'restore') previewSnapshot(s);
-                if (value == 'rename') renameSnapshot(s);
-                if (value == 'delete') confirmDeleteSnapshot(s);
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'restore', child: Text(tl('恢复快照'))),
-                PopupMenuItem(value: 'rename', child: Text(tl('重命名'))),
-                PopupMenuItem(
-                    value: 'delete', child: Text(tr('common.delete'))),
-              ],
-            ),
-          )),
-    ]);
-  }
+          decoration: InputDecoration(labelText: tl('粘贴 JSON 后覆盖恢复（不含图片）')),
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: importCtl,
+          builder: (context, value, _) => OutlinedButton(
+            onPressed: value.text.trim().isEmpty
+                ? null
+                : () => restoreJsonFromText(context, value.text),
+            child: Text(tl('覆盖恢复')),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 Future<void> confirmReset(BuildContext context) async {
@@ -3034,8 +4478,21 @@ Future<void> confirmReset(BuildContext context) async {
     actionLabel: tr('common.clear'),
   );
   if (confirmed != true || !context.mounted) return;
+  if (store.cloudCredentialsUnavailable) {
+    showNativeSnack(context, tr('store.credentialsReadFailed'));
+    return;
+  }
   mediumHaptic();
-  final cleared = await store.clearAllAndSeedWithUndo();
+  bool cleared;
+  try {
+    cleared = await store.clearAllAndSeedWithUndo();
+  } on StateError catch (error) {
+    if (context.mounted) showNativeSnack(context, error.message.toString());
+    return;
+  } catch (_) {
+    if (context.mounted) showNativeSnack(context, tr('store.localWriteFailed'));
+    return;
+  }
   if (!context.mounted || !cleared) return;
   showUndoSnack(context, tr('delete.resetUndo'));
 }
@@ -3043,8 +4500,11 @@ Future<void> confirmReset(BuildContext context) async {
 class TutorialTargetAnchor extends StatefulWidget {
   final String id;
   final Widget child;
-  const TutorialTargetAnchor(
-      {super.key, required this.id, required this.child});
+  const TutorialTargetAnchor({
+    super.key,
+    required this.id,
+    required this.child,
+  });
 
   @override
   State<TutorialTargetAnchor> createState() => _TutorialTargetAnchorState();
@@ -3098,8 +4558,11 @@ class _TutorialTargetEntry {
   final Object token;
   final BuildContext context;
   final int seq;
-  const _TutorialTargetEntry(
-      {required this.token, required this.context, required this.seq});
+  const _TutorialTargetEntry({
+    required this.token,
+    required this.context,
+    required this.seq,
+  });
 }
 
 class _TutorialTargetRegistry {
@@ -3111,8 +4574,11 @@ class _TutorialTargetRegistry {
   static void register(String id, Object token, BuildContext context) {
     final list = _entries.putIfAbsent(id, () => <_TutorialTargetEntry>[]);
     final existing = list.indexWhere((e) => identical(e.token, token));
-    final entry =
-        _TutorialTargetEntry(token: token, context: context, seq: ++_seq);
+    final entry = _TutorialTargetEntry(
+      token: token,
+      context: context,
+      seq: ++_seq,
+    );
     if (existing >= 0) {
       list[existing] = entry;
     } else {
@@ -3139,7 +4605,8 @@ class _TutorialTargetRegistry {
       if (render is! RenderBox ||
           !render.attached ||
           !render.hasSize ||
-          render.size.isEmpty) continue;
+          render.size.isEmpty)
+        continue;
       final topLeft = render.localToGlobal(Offset.zero);
       final rect = topLeft & render.size;
       if (rect.overlaps(screen.inflate(80))) return entry;
@@ -3149,7 +4616,8 @@ class _TutorialTargetRegistry {
       if (render is RenderBox &&
           render.attached &&
           render.hasSize &&
-          !render.size.isEmpty) return entry;
+          !render.size.isEmpty)
+        return entry;
     }
     return null;
   }
@@ -3161,7 +4629,8 @@ class _TutorialTargetRegistry {
     if (render is! RenderBox ||
         !render.attached ||
         !render.hasSize ||
-        render.size.isEmpty) return null;
+        render.size.isEmpty)
+      return null;
     return render.localToGlobal(Offset.zero) & render.size;
   }
 
@@ -3172,22 +4641,12 @@ class _TutorialTargetRegistry {
     if (render is! RenderBox || !render.attached) return;
     await Scrollable.ensureVisible(
       entry.context,
-      duration: const Duration(milliseconds: 310),
-      curve: Curves.easeOutCubic,
+      duration: _ValoraMotion.spatial(entry.context, _ValoraMotion.layout),
+      curve: _ValoraMotion.ease,
       alignment: .28,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
   }
-}
-
-enum _TutorialStage {
-  shell,
-  composeAsset,
-  composeWish,
-  assetDetail,
-  settingsData,
-  settingsAppearance,
-  settingsSystem,
 }
 
 class _TutorialStepData {
@@ -3196,7 +4655,6 @@ class _TutorialStepData {
   final String hint;
   final IconData icon;
   final Color color;
-  final _TutorialStage stage;
   final int tabIndex;
   final String targetId;
   const _TutorialStepData({
@@ -3205,7 +4663,6 @@ class _TutorialStepData {
     required this.hint,
     required this.icon,
     required this.color,
-    required this.stage,
     required this.targetId,
     this.tabIndex = 0,
   });
@@ -3220,469 +4677,16 @@ class _OnboardingOverlayRequest {
 final ValueNotifier<_OnboardingOverlayRequest?> _onboardingOverlayRequest =
     ValueNotifier<_OnboardingOverlayRequest?>(null);
 
-/// Request the real Shell-level onboarding overlay.
-///
-/// Older builds pushed a separate tutorial route that duplicated the app UI.
-/// That route was fragile on first launch: it could be pushed before the Shell,
-/// store hydration and target registration were stable, then immediately close.
-/// The request is now handled by [ShellPage] itself, so the tutorial sits above
-/// the real app interface and never marks itself completed unless the user taps
-/// the final "完成" action.
-Future<void> showOnboardingTutorial(BuildContext context,
-    {bool markSeen = true}) {
+Future<void> showOnboardingTutorial(
+  BuildContext context, {
+  bool markSeen = true,
+}) {
   final completer = Completer<void>();
-  _onboardingOverlayRequest.value =
-      _OnboardingOverlayRequest(markSeen: markSeen, completer: completer);
+  _onboardingOverlayRequest.value = _OnboardingOverlayRequest(
+    markSeen: markSeen,
+    completer: completer,
+  );
   return completer.future;
-}
-
-class OnboardingTutorialPage extends StatefulWidget {
-  final bool markSeen;
-  const OnboardingTutorialPage({super.key, this.markSeen = true});
-
-  @override
-  State<OnboardingTutorialPage> createState() => _OnboardingTutorialPageState();
-}
-
-class _OnboardingTutorialPageState extends State<OnboardingTutorialPage> {
-  late final PageController _pageController;
-  int index = 0;
-  int activeTab = 0;
-  bool _closing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: activeTab);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _settleCurrentTarget());
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  List<_TutorialStepData> _steps(AppStore store) {
-    final hasAsset = store.assets.isNotEmpty;
-    return <_TutorialStepData>[
-      const _TutorialStepData(
-        title: '首页总览：直接指向真实卡片',
-        subtitle: '顶部资产总览会实时显示资产数量、总资产、日均成本和服役状态比例。',
-        hint: '这一步不再使用估算坐标，而是绑定真实 AssetOverviewCard 的位置。',
-        icon: Icons.inventory_2_rounded,
-        color: Color(0xFF7CC6F2),
-        stage: _TutorialStage.shell,
-        targetId: 'home.overview',
-        tabIndex: 0,
-      ),
-      const _TutorialStepData(
-        title: '筛选、排序和首页视图',
-        subtitle: '这里可以切换服役 / 退役 / 卖出，也可以进入排序、筛选和首页展示方式。',
-        hint: '高亮框会跟着这一整行真实控件走，不会因为屏幕尺寸变化而偏移。',
-        icon: Icons.tune_rounded,
-        color: Color(0xFF8FD0F6),
-        stage: _TutorialStage.shell,
-        targetId: 'home.filters',
-        tabIndex: 0,
-      ),
-      _TutorialStepData(
-        title: hasAsset ? '资产卡片：点击进入详情' : '资产列表：空状态也是真实界面',
-        subtitle: hasAsset
-            ? '第一张真实资产卡片会展示名称、状态、总价值、已使用天数和日均成本。'
-            : '如果当前还没有资产，教程会指向真实空状态，引导用户从底部加号开始添加。',
-        hint: hasAsset
-            ? '后续详情页教程会继续使用这条真实资产数据。'
-            : '添加第一个资产后，首页卡片和详情页会自动变成可讲解的真实内容。',
-        icon: Icons.view_agenda_rounded,
-        color: const Color(0xFF9FD8F8),
-        stage: _TutorialStage.shell,
-        targetId: hasAsset ? 'home.assetCard' : 'home.empty',
-        tabIndex: 0,
-      ),
-      const _TutorialStepData(
-        title: '底部 Dock：四个一级页面',
-        subtitle: '资产、心愿、分析、设置都从这里切换，Dock 的滑动和震动反馈也在真实组件里完成。',
-        hint: '这里高亮的是 LiquidDock 本体，不是教程页临时画出来的导航栏。',
-        icon: Icons.space_dashboard_rounded,
-        color: Color(0xFFFFDC65),
-        stage: _TutorialStage.shell,
-        targetId: 'shell.dock',
-        tabIndex: 0,
-      ),
-      const _TutorialStepData(
-        title: '底部加号：新增资产 / 心愿',
-        subtitle: '加号会根据当前页打开新增资产或新增心愿。教程下一步会进入真实新增页。',
-        hint: '按钮位置也由真实 GlassAddButton 注册，不再手算。',
-        icon: Icons.add_circle_rounded,
-        color: Color(0xFFBDEB7E),
-        stage: _TutorialStage.shell,
-        targetId: 'shell.addButton',
-        tabIndex: 0,
-      ),
-      const _TutorialStepData(
-        title: '新增页：资产 / 心愿切换',
-        subtitle: '这里是 ComposePage 的真实分段入口，可以在新增资产和新增心愿之间切换。',
-        hint: '教程没有复制一个假表单，而是直接把新增页放到背景里。',
-        icon: Icons.segment_rounded,
-        color: Color(0xFF7CC6F2),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.tabs',
-      ),
-      const _TutorialStepData(
-        title: '封面、条码、小票 OCR 与贴纸',
-        subtitle: '资产新增页的导入栏支持选封面、裁切白框、手动勾勒、AI 贴纸、扫条码和小票 OCR。',
-        hint: '这一步指向真实 SmartAssetImportBar，后续你扩展按钮时教程也能跟着组件位置走。',
-        icon: Icons.auto_fix_high_rounded,
-        color: Color(0xFFAEE6FF),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.import',
-      ),
-      const _TutorialStepData(
-        title: '裁切白框：快速生成统一封面',
-        subtitle: '适合商品图、票据图或背景比较干净的照片。用户裁好主体区域后，系统会生成统一白框封面，让首页卡片更整齐。',
-        hint: '现在高亮的是“裁切白框”真实按钮，不再只笼统指向整条导入栏。',
-        icon: Icons.crop_rounded,
-        color: Color(0xFFE8F7FE),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.import.frame',
-      ),
-      const _TutorialStepData(
-        title: '手动勾勒：自己圈出主体',
-        subtitle: '适合自动识别不准、背景复杂或想保留特殊轮廓的图片。实时预览会跟着你的勾勒更新，最后生成贴纸感封面。',
-        hint: '这一步绑定“手动勾勒”按钮，并说明它不是普通裁剪，而是按路径生成主体轮廓。',
-        icon: Icons.gesture_rounded,
-        color: Color(0xFFFFDC65),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.import.trace',
-      ),
-      const _TutorialStepData(
-        title: 'AI 贴纸：候选图与实时调整',
-        subtitle: 'AI 贴纸会从图片中生成更像贴纸的主体效果，并提供边缘、描边、阴影等预览调节，适合做更精致的资产图标。',
-        hint: '这一步绑定“AI 贴纸”入口，用户能明确知道它和选封面、裁切白框、手动勾勒的区别。',
-        icon: Icons.auto_awesome_rounded,
-        color: Color(0xFFAEE6FF),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.import.ai',
-      ),
-      const _TutorialStepData(
-        title: '价格、购买日期、分类和标签',
-        subtitle: '价格会参与总价值和日均成本计算；购买日期支持自然语言输入和日期选择。',
-        hint: '这类信息是后续分析页、详情页、日耗目标和资产复盘的基础。',
-        icon: Icons.edit_note_rounded,
-        color: Color(0xFF8FD0F6),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.meta',
-      ),
-      const _TutorialStepData(
-        title: '附加项目：会影响总价值和日均成本',
-        subtitle: '附加项目可以记录配件、维修、升级等费用，并支持购买时间跟随父资产。',
-        hint: '这就是你之前强调的“附加项目不是只记录，而是要参与资产价值计算”。',
-        icon: Icons.inventory_rounded,
-        color: Color(0xFFBDEB7E),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.addons',
-      ),
-      const _TutorialStepData(
-        title: '保存按钮：底部固定主操作',
-        subtitle: '新增页的保存按钮固定在底部，方便单手操作。',
-        hint: '用户完成录入后，从这里保存为真实资产或心愿。',
-        icon: Icons.save_rounded,
-        color: Color(0xFFFFDC65),
-        stage: _TutorialStage.composeAsset,
-        targetId: 'compose.save',
-      ),
-      const _TutorialStepData(
-        title: '新增心愿：同一张真实新增页',
-        subtitle: '切到心愿模式后，表单会变成心愿名称、预计价格、分类、标签、备注和封面。',
-        hint: '心愿不是简单列表，也有归档、转资产和预算统计，所以教程单独覆盖。',
-        icon: Icons.auto_awesome_rounded,
-        color: Color(0xFFE8F7FE),
-        stage: _TutorialStage.composeWish,
-        targetId: 'compose.tabs',
-      ),
-      const _TutorialStepData(
-        title: '心愿封面与贴纸入口',
-        subtitle: '心愿模式也可以选择封面、裁切白框、手动勾勒或生成 AI 贴纸。',
-        hint: '这一步仍然绑定真实 CoverImportBar。',
-        icon: Icons.photo_library_rounded,
-        color: Color(0xFFAEE6FF),
-        stage: _TutorialStage.composeWish,
-        targetId: 'compose.import',
-      ),
-      const _TutorialStepData(
-        title: '心愿页：预算和待购清单',
-        subtitle: '心愿页会统计未归档心愿的总预算，也可以从心愿转为资产。',
-        hint: '这不是只展示一级页面，而是开始说明每个模块内部的功能块。',
-        icon: Icons.shopping_bag_rounded,
-        color: Color(0xFFE8F7FE),
-        stage: _TutorialStage.shell,
-        targetId: 'wish.summary',
-        tabIndex: 1,
-      ),
-      const _TutorialStepData(
-        title: '分析页：核心指标',
-        subtitle: '分析页会汇总资产总值、平均日耗、累计投入和心愿预算。',
-        hint: '点击核心指标可以进入更细的统计解释。',
-        icon: Icons.analytics_rounded,
-        color: Color(0xFF8998F4),
-        stage: _TutorialStage.shell,
-        targetId: 'analytics.core',
-        tabIndex: 2,
-      ),
-      const _TutorialStepData(
-        title: '分析页：健康度与生命周期',
-        subtitle: '这里会基于目标、标签、闲置、二手流转等生成资产健康度和生命周期账本。',
-        hint: '后续可以继续把每张分析卡片拆成单独的首次进入引导。',
-        icon: Icons.health_and_safety_rounded,
-        color: Color(0xFFC8EBFF),
-        stage: _TutorialStage.shell,
-        targetId: 'analytics.lifecycle',
-        tabIndex: 2,
-      ),
-      if (hasAsset) ...[
-        const _TutorialStepData(
-          title: '详情页：资产概览',
-          subtitle: '详情页顶部展示资产图标、分类、状态、当前总价值、持有时间和日均成本。',
-          hint: '这里使用你的第一条真实资产数据，不再用一张教程卡片代替详情页。',
-          icon: Icons.badge_rounded,
-          color: Color(0xFF7CC6F2),
-          stage: _TutorialStage.assetDetail,
-          targetId: 'detail.summary',
-        ),
-        const _TutorialStepData(
-          title: '详情页：快捷流转',
-          subtitle: '资产可以在服役、退役、卖出之间流转，复盘、净值和日耗会跟着更新。',
-          hint: '这一步指向 AssetLifecycleQuickActions 的真实位置。',
-          icon: Icons.bolt_rounded,
-          color: Color(0xFFFFDC65),
-          stage: _TutorialStage.assetDetail,
-          targetId: 'detail.flow',
-        ),
-        const _TutorialStepData(
-          title: '详情页：日均成本趋势',
-          subtitle: '趋势图会显示已发生摊薄和目标日耗预测，适合判断一件东西是否已经用值。',
-          hint: '这类“页面内部功能”不应该被省略，所以现在也纳入教程链路。',
-          icon: Icons.show_chart_rounded,
-          color: Color(0xFF8998F4),
-          stage: _TutorialStage.assetDetail,
-          targetId: 'detail.trend',
-        ),
-      ],
-      const _TutorialStepData(
-        title: '设置首页：二级菜单入口',
-        subtitle: '数据与备份、外观与交互、系统与权限被收束成三个二级菜单，避免一层堆满开关。',
-        hint: '设置项小字会完整折行，不再强行省略。',
-        icon: Icons.settings_rounded,
-        color: Color(0xFFD8E7FF),
-        stage: _TutorialStage.shell,
-        targetId: 'settings.menu',
-        tabIndex: 3,
-      ),
-      const _TutorialStepData(
-        title: '设置首页：快速入口和教程重播',
-        subtitle: '分类管理、备份恢复、新手教程等高频操作仍保留在设置首页。',
-        hint: '“新手教程”入口会重新播放这一整套真实界面引导。',
-        icon: Icons.school_rounded,
-        color: Color(0xFFBDEB7E),
-        stage: _TutorialStage.shell,
-        targetId: 'settings.quick',
-        tabIndex: 3,
-      ),
-      const _TutorialStepData(
-        title: '二级菜单：数据与备份',
-        subtitle: '这里管理分类、标签、备份恢复、云端同步和完整资料包导出。',
-        hint: '二级菜单本身也进入教程，而不是只停留在一级设置页。',
-        icon: Icons.storage_rounded,
-        color: Color(0xFFC8EBFF),
-        stage: _TutorialStage.settingsData,
-        targetId: 'settings.subpage.content',
-      ),
-      const _TutorialStepData(
-        title: '二级菜单：外观与交互',
-        subtitle: '主题、首页风格、金额格式、时长显示、首页副信息字号、触感反馈和贴纸引擎都在这里。',
-        hint: '你提到的小字完整显示、首页副信息字号，就属于这一组。',
-        icon: Icons.palette_rounded,
-        color: Color(0xFF8998F4),
-        stage: _TutorialStage.settingsAppearance,
-        targetId: 'settings.subpage.content',
-      ),
-      const _TutorialStepData(
-        title: '二级菜单：系统与权限',
-        subtitle: '这里管理 Android 原生能力、权限、通知、小组件、系统设置和云端快捷操作。',
-        hint: '二级菜单进入时不会再触发行项目闪动，预测式返回只在真正返回时生效。',
-        icon: Icons.settings_applications_rounded,
-        color: Color(0xFFFFE2D6),
-        stage: _TutorialStage.settingsSystem,
-        targetId: 'settings.subpage.content',
-      ),
-    ];
-  }
-
-  Future<void> _close({required bool completed}) async {
-    if (_closing) return;
-    _closing = true;
-    if (widget.markSeen && completed) {
-      final store = context.store;
-      await store
-          .updateSettings(store.settings.copyWith(onboardingCompleted: true));
-    }
-    if (mounted && Navigator.of(context).canPop())
-      Navigator.pop(context, completed);
-  }
-
-  Future<void> _settleCurrentTarget() async {
-    if (!mounted) return;
-    final steps = _steps(context.store);
-    if (index >= steps.length) return;
-    final step = steps[index];
-    for (final delay in const [110, 260, 420]) {
-      await Future<void>.delayed(Duration(milliseconds: delay));
-      if (!mounted) return;
-      final currentSteps = _steps(context.store);
-      if (index >= currentSteps.length ||
-          currentSteps[index].targetId != step.targetId ||
-          currentSteps[index].stage != step.stage) return;
-      await _TutorialTargetRegistry.ensureVisible(
-          step.targetId, MediaQuery.sizeOf(context));
-      if (mounted) setState(() {});
-    }
-  }
-
-  void _goToStep(int next) {
-    final steps = _steps(context.store);
-    if (next < 0) return;
-    if (next >= steps.length) {
-      _close(completed: true);
-      return;
-    }
-    final nextStep = steps[next];
-    selectionHaptic();
-    setState(() {
-      index = next;
-      if (nextStep.stage == _TutorialStage.shell) {
-        activeTab = nextStep.tabIndex.clamp(0, 3).toInt();
-      }
-    });
-    if (nextStep.stage == _TutorialStage.shell) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_pageController.hasClients) return;
-        _pageController.animateToPage(activeTab,
-            duration: const Duration(milliseconds: 360),
-            curve: Curves.easeOutCubic);
-      });
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _settleCurrentTarget();
-    });
-  }
-
-  Widget _buildShellStage() {
-    final pages = const [
-      AssetHomePage(),
-      WishHomePage(),
-      AnalyticsHomePage(),
-      SettingsHomePage()
-    ];
-    return GradientScaffold(
-      child: Stack(children: [
-        if (activeTab == 0)
-          const Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: 380,
-              child: HomeTopGradientWash()),
-        SafeArea(
-          bottom: false,
-          child: Stack(children: [
-            PageView(
-              controller: _pageController,
-              physics: const NeverScrollableScrollPhysics(),
-              clipBehavior: Clip.hardEdge,
-              children: pages,
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 12 + MediaQuery.paddingOf(context).bottom,
-              child: LiquidDock(
-                index: activeTab,
-                onChanged: (_) {},
-              ),
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  Widget _buildStage(_TutorialStepData step) {
-    switch (step.stage) {
-      case _TutorialStage.shell:
-        return _buildShellStage();
-      case _TutorialStage.composeAsset:
-        return ComposePage(
-            initialTab: ComposeTab.asset, initialName: tl('示例资产'));
-      case _TutorialStage.composeWish:
-        return ComposePage(
-            initialTab: ComposeTab.wish, initialName: tl('示例心愿'));
-      case _TutorialStage.assetDetail:
-        final first =
-            context.store.assets.isEmpty ? null : context.store.assets.first;
-        if (first == null)
-          return ComposePage(
-              initialTab: ComposeTab.asset, initialName: tl('先添加一个资产'));
-        return AssetDetailPage(assetId: first.id);
-      case _TutorialStage.settingsData:
-        return const GradientScaffold(
-            child: SettingsHomePage(
-                initialTab: _SettingsTab.data, asSubPage: true));
-      case _TutorialStage.settingsAppearance:
-        return const GradientScaffold(
-            child: SettingsHomePage(
-                initialTab: _SettingsTab.appearance, asSubPage: true));
-      case _TutorialStage.settingsSystem:
-        return const GradientScaffold(
-            child: SettingsHomePage(
-                initialTab: _SettingsTab.system, asSubPage: true));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = _steps(context.store);
-    if (index >= steps.length) index = math.max(0, steps.length - 1);
-    final step = steps[index];
-    return PopScope(
-        canPop: false,
-        onPopInvoked: (didPop) {
-          if (!didPop) _close(completed: false);
-        },
-        child: Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          body: Stack(children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeOutCubic,
-              child: KeyedSubtree(
-                key: ValueKey(
-                    '${step.stage.name}_${step.stage == _TutorialStage.shell ? activeTab : 0}'),
-                child: _buildStage(step),
-              ),
-            ),
-            _MeasuredTutorialOverlay(
-              step: step,
-              index: index,
-              total: steps.length,
-              onPrevious: index == 0 ? null : () => _goToStep(index - 1),
-              onNext: () => _goToStep(index + 1),
-              onSkip: () => _close(completed: false),
-            ),
-          ]),
-        ));
-  }
 }
 
 class _MeasuredTutorialOverlay extends StatelessWidget {
@@ -3704,7 +4708,11 @@ class _MeasuredTutorialOverlay extends StatelessWidget {
   Rect _fallbackRect(Size size, EdgeInsets safe) {
     final top = safe.top + 90;
     return Rect.fromLTWH(
-        22, top, size.width - 44, math.min(170.0, size.height * .26));
+      22,
+      top,
+      size.width - 44,
+      math.min(170.0, size.height * .26),
+    );
   }
 
   Rect _targetRect(Size size, EdgeInsets safe) {
@@ -3714,10 +4722,11 @@ class _MeasuredTutorialOverlay extends StatelessWidget {
       return _fallbackRect(size, safe);
     }
     final insetScreen = Rect.fromLTWH(
-        8,
-        safe.top + 6,
-        math.max(1.0, size.width - 16),
-        math.max(1.0, size.height - safe.top - safe.bottom - 12));
+      8,
+      safe.top + 6,
+      math.max(1.0, size.width - 16),
+      math.max(1.0, size.height - safe.top - safe.bottom - 12),
+    );
     final clipped = measured.intersect(insetScreen);
     if (clipped.width < 12 || clipped.height < 12)
       return _fallbackRect(size, safe);
@@ -3739,69 +4748,83 @@ class _MeasuredTutorialOverlay extends StatelessWidget {
         final bubbleTop = canPlaceBelow
             ? belowTop
             : math
-                .max(safe.top + 16, target.top - bubbleHeight - 18)
-                .toDouble();
+                  .max(safe.top + 16, target.top - bubbleHeight - 18)
+                  .toDouble();
         final bubbleBottomMode =
             !canPlaceBelow && target.top - bubbleHeight - 18 < safe.top + 16;
         final finalBubbleTop = bubbleBottomMode
             ? size.height - safe.bottom - bubbleHeight - 14
             : bubbleTop;
+        final geometry = (target: target, bubbleTop: finalBubbleTop);
+        final duration = _ValoraMotion.spatial(context, _ValoraMotion.layout);
         return Positioned.fill(
           child: Material(
             color: Colors.transparent,
-            child: Stack(children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {},
-                  child: CustomPaint(
-                    painter: _TutorialScrimPainter(
-                      target: target,
-                      bubbleTop: finalBubbleTop,
-                      color:
-                          Colors.black.withOpacity(context.isDark ? .60 : .52),
-                      borderColor: step.color,
+            child: TweenAnimationBuilder<_TutorialGeometry>(
+              tween: _TutorialGeometryTween(geometry),
+              duration: duration,
+              curve: _ValoraMotion.ease,
+              child: _TutorialBubble(
+                step: step,
+                index: index,
+                total: total,
+                onPrevious: onPrevious,
+                onNext: onNext,
+                onSkip: onSkip,
+              ),
+              builder: (context, interpolated, child) {
+                final drawn = duration == Duration.zero
+                    ? geometry
+                    : interpolated;
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {},
+                        child: CustomPaint(
+                          painter: _TutorialScrimPainter(
+                            target: drawn.target,
+                            bubbleTop: drawn.bubbleTop,
+                            color: Colors.black.withOpacity(
+                              context.isDark ? .60 : .52,
+                            ),
+                            borderColor: step.color,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                left: target.left,
-                top: target.top,
-                width: target.width,
-                height: target.height,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                          color: step.color.withOpacity(.96), width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                            color: step.color.withOpacity(.30),
-                            blurRadius: 30,
-                            spreadRadius: 4)
-                      ],
+                    Positioned.fromRect(
+                      rect: drawn.target,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: step.color.withOpacity(.96),
+                              width: 2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: step.color.withOpacity(.30),
+                                blurRadius: 30,
+                                spreadRadius: 4,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 18,
-                right: 18,
-                top: finalBubbleTop,
-                child: _TutorialBubble(
-                  step: step,
-                  index: index,
-                  total: total,
-                  onPrevious: onPrevious,
-                  onNext: onNext,
-                  onSkip: onSkip,
-                ),
-              ),
-            ]),
+                    Positioned(
+                      left: 18,
+                      right: 18,
+                      top: drawn.bubbleTop,
+                      child: child!,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         );
       },
@@ -3809,16 +4832,29 @@ class _MeasuredTutorialOverlay extends StatelessWidget {
   }
 }
 
+typedef _TutorialGeometry = ({Rect target, double bubbleTop});
+
+class _TutorialGeometryTween extends Tween<_TutorialGeometry> {
+  _TutorialGeometryTween(_TutorialGeometry geometry) : super(end: geometry);
+
+  @override
+  _TutorialGeometry lerp(double t) => (
+    target: Rect.lerp(begin!.target, end!.target, t)!,
+    bubbleTop: lerpDouble(begin!.bubbleTop, end!.bubbleTop, t)!,
+  );
+}
+
 class _TutorialScrimPainter extends CustomPainter {
   final Rect target;
   final double bubbleTop;
   final Color color;
   final Color borderColor;
-  const _TutorialScrimPainter(
-      {required this.target,
-      required this.bubbleTop,
-      required this.color,
-      required this.borderColor});
+  const _TutorialScrimPainter({
+    required this.target,
+    required this.bubbleTop,
+    required this.color,
+    required this.borderColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -3840,7 +4876,10 @@ class _TutorialScrimPainter extends CustomPainter {
         : Offset(targetCenter.dx, target.top - 3);
     canvas.drawLine(start, lineEnd, paint);
     canvas.drawCircle(
-        start, 4.2, Paint()..color = borderColor.withOpacity(.95));
+      start,
+      4.2,
+      Paint()..color = borderColor.withOpacity(.95),
+    );
   }
 
   @override
@@ -3874,8 +4913,10 @@ class _TutorialBubble extends StatelessWidget {
     final isLast = index >= total - 1;
     final glass = valoraUseSceneLiquidGlass(context);
     final media = MediaQuery.of(context);
-    final maxBubbleHeight = math.min(372.0,
-        media.size.height - media.padding.top - media.padding.bottom - 36);
+    final maxBubbleHeight = math.min(
+      372.0,
+      media.size.height - media.padding.top - media.padding.bottom - 36,
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: math.max(220.0, maxBubbleHeight)),
       child: ValoraGlassBackdrop(
@@ -3891,114 +4932,151 @@ class _TutorialBubble extends StatelessWidget {
                   : Colors.white.withOpacity(glass ? .78 : .94),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                  color: dark
-                      ? Colors.white.withOpacity(.10)
-                      : Colors.white.withOpacity(.75)),
+                color: dark
+                    ? Colors.white.withOpacity(.10)
+                    : Colors.white.withOpacity(.75),
+              ),
               boxShadow: [softShadow(context)],
             ),
             child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(children: [
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
                     Container(
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                          color: step.color.withOpacity(dark ? .22 : .28),
-                          borderRadius: BorderRadius.circular(16)),
-                      child: Icon(step.icon,
-                          color:
-                              dark ? Colors.white.withOpacity(.92) : kBrandInk,
-                          size: 23),
+                        color: step.color.withOpacity(dark ? .22 : .28),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(
+                        step.icon,
+                        color: dark ? Colors.white.withOpacity(.92) : kBrandInk,
+                        size: 23,
+                      ),
                     ),
                     const SizedBox(width: 11),
                     Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                              tlf('第 {index} / {total} 步', {
-                                'index': '${index + 1}',
-                                'total': '$total',
-                              }),
-                              style: const TextStyle(
-                                  color: kMuted, fontSize: 12, height: 1.1)),
+                            tlf('第 {index} / {total} 步', {
+                              'index': '${index + 1}',
+                              'total': '$total',
+                            }),
+                            style: const TextStyle(
+                              color: kMuted,
+                              fontSize: 12,
+                              height: 1.1,
+                            ),
+                          ),
                           const SizedBox(height: 4),
-                          Text(tl(step.title),
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  height: 1.12,
-                                  fontWeight: FontWeight.normal,
-                                  letterSpacing: -.25,
-                                  color: dark
-                                      ? Colors.white.withOpacity(.94)
-                                      : kText)),
-                        ])),
+                          Text(
+                            tl(step.title),
+                            style: TextStyle(
+                              fontSize: 18,
+                              height: 1.12,
+                              fontWeight: FontWeight.normal,
+                              letterSpacing: -.25,
+                              color: dark
+                                  ? Colors.white.withOpacity(.94)
+                                  : kText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     TextButton(onPressed: onSkip, child: Text(tl('跳过'))),
-                  ]),
-                  const SizedBox(height: 12),
-                  Text(tl(step.subtitle),
-                      style: TextStyle(
-                          color: dark
-                              ? Colors.white.withOpacity(.79)
-                              : kText.withOpacity(.77),
-                          fontSize: 13.2,
-                          height: 1.45,
-                          fontWeight: FontWeight.normal)),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                        color: step.color.withOpacity(dark ? .13 : .15),
-                        borderRadius: BorderRadius.circular(18)),
-                    child: Text(tl(step.hint),
-                        style: TextStyle(
-                            color: dark
-                                ? Colors.white.withOpacity(.79)
-                                : const Color(0xFF315168),
-                            fontSize: 12.2,
-                            height: 1.42)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  tl(step.subtitle),
+                  style: TextStyle(
+                    color: dark
+                        ? Colors.white.withOpacity(.79)
+                        : kText.withOpacity(.77),
+                    fontSize: 13.2,
+                    height: 1.45,
+                    fontWeight: FontWeight.normal,
                   ),
-                  const SizedBox(height: 13),
-                  Row(
-                      children: List.generate(total, (i) {
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: step.color.withOpacity(dark ? .13 : .15),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    tl(step.hint),
+                    style: TextStyle(
+                      color: dark
+                          ? Colors.white.withOpacity(.79)
+                          : const Color(0xFF315168),
+                      fontSize: 12.2,
+                      height: 1.42,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 13),
+                Row(
+                  children: List.generate(total, (i) {
                     final active = i == index;
                     return Expanded(
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
+                        duration: valoraMotionDuration(
+                          context,
+                          _ValoraMotion.control,
+                        ),
+                        curve: _ValoraMotion.ease,
                         height: 4,
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         decoration: BoxDecoration(
                           color: active
                               ? step.color
                               : (dark
-                                  ? Colors.white12
-                                  : const Color(0xFFE7EEF5)),
+                                    ? Colors.white12
+                                    : const Color(0xFFE7EEF5)),
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     );
-                  })),
-                  const SizedBox(height: 13),
-                  Row(children: [
+                  }),
+                ),
+                const SizedBox(height: 13),
+                Row(
+                  children: [
                     Expanded(
-                        child: OutlinedButton.icon(
-                            onPressed: onPrevious,
-                            icon: const Icon(Icons.chevron_left_rounded),
-                            label: Text(tl('上一步')))),
+                      child: OutlinedButton.icon(
+                        onPressed: onPrevious,
+                        icon: const Icon(Icons.chevron_left_rounded),
+                        label: Text(tl('上一步')),
+                      ),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
-                        child: FilledButton.icon(
-                            onPressed: onNext,
-                            icon: Icon(isLast
-                                ? Icons.check_rounded
-                                : Icons.chevron_right_rounded),
-                            label: Text(isLast ? tl('完成教程') : tl('下一步')))),
-                  ]),
-                ]),
+                      child: FilledButton.icon(
+                        onPressed: onNext,
+                        icon: Icon(
+                          isLast
+                              ? Icons.check_rounded
+                              : Icons.chevron_right_rounded,
+                        ),
+                        label: Text(isLast ? tl('完成教程') : tl('下一步')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

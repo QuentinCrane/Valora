@@ -41,8 +41,9 @@ void main() {
     expect(buildCount, 2);
   });
 
-  testWidgets('search sheet commits once instead of notifying per keystroke',
-      (tester) async {
+  testWidgets('search sheet commits once instead of notifying per keystroke', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

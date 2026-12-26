@@ -46,6 +46,18 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ReminderBatchActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:enableOnBackInvokedCallback="true"
+            android:theme="@style/NormalTheme" />
+
+        <service
+            android:name=".StickerSegmentationService"
+            android:exported="false"
+            android:process=":subject_segmentation" />
+
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>

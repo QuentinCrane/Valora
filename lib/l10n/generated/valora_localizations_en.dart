@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'valora_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -310,6 +311,33 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_store_recovery_code => 'Error code';
 
   @override
+  String get message_store_recovery_restore => 'Restore validated snapshot';
+
+  @override
+  String get message_store_recovery_confirmTitle =>
+      'Restore the validated snapshot?';
+
+  @override
+  String get message_store_recovery_confirmMessage =>
+      'This replaces the current data with the most recently validated snapshot. Changes made after that snapshot may be lost. The current raw data, if any, will first be saved in the app\'s private storage on this device.';
+
+  @override
+  String get message_store_recovery_invalidSnapshot =>
+      'The saved snapshot could not be validated. The current data was not changed.';
+
+  @override
+  String get message_store_recovery_dataChanged =>
+      'The local data or snapshot has changed. Retry reading first.';
+
+  @override
+  String get message_store_recovery_restoreFailed =>
+      'The recovery result could not be confirmed. Retry reading to check it.';
+
+  @override
+  String get message_store_recovery_unavailable =>
+      'Recovery is currently unavailable. Retry reading first.';
+
+  @override
   String get message_dock_assets => 'Assets';
 
   @override
@@ -341,6 +369,10 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
 
   @override
   String get message_common_confirm => 'Confirm';
+
+  @override
+  String get message_common_valueOutOfRange =>
+      'Value exceeds calculation range';
 
   @override
   String get message_common_delete => 'Delete';
@@ -466,6 +498,48 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
 
   @override
   String get message_AssetStatus_sold => 'Sold';
+
+  @override
+  String get message_AssetStatus_gifted => 'Gifted';
+
+  @override
+  String get message_status_custom => 'Custom status';
+
+  @override
+  String get message_status_name => 'Status name';
+
+  @override
+  String get message_status_rules => 'How to count it';
+
+  @override
+  String get message_status_active => 'Keep counting days in use';
+
+  @override
+  String get message_status_paused =>
+      'Stop counting days and use retirement settings';
+
+  @override
+  String get message_status_gone =>
+      'Remove from current value and stop counting days and reminders. No proceeds.';
+
+  @override
+  String get message_status_end => 'End date';
+
+  @override
+  String get message_status_giftDate => 'Gift date';
+
+  @override
+  String get message_status_hint => 'Choose a status or create your own.';
+
+  @override
+  String get message_status_invalid => 'Enter a distinct status name';
+
+  @override
+  String get message_status_replaceSale =>
+      'Changing the status clears the sale date and proceeds.';
+
+  @override
+  String get message_status_giftGroup => 'Transferred';
 
   @override
   String get message_AssetValueMode_priced => 'Priced';
@@ -636,6 +710,10 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_validation_moneyInvalid => 'Amount must be a valid number';
 
   @override
+  String get message_validation_reminderDaysInvalid =>
+      'Reminder lead time must be a supported non-negative number of days';
+
+  @override
   String get message_validation_moneyNegative => 'Amount cannot be negative';
 
   @override
@@ -689,6 +767,26 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
       'Failed to save secure credentials';
 
   @override
+  String get message_store_credentialsReadFailed =>
+      'Saved cloud credentials are unavailable. Retry or enter them again.';
+
+  @override
+  String get message_store_cloudCredentialsReenter =>
+      'The restored cloud server differs from the previous one. Enter credentials for the new server; the previous credentials remain on this device.';
+
+  @override
+  String get message_store_unsafeSnapshotBackup =>
+      'A saved snapshot is damaged or contains old credentials. Review or remove it before sharing or syncing a backup.';
+
+  @override
+  String get message_store_dataChangedDuringReset =>
+      'Data changed while it was being cleared. Your changes were kept; try again.';
+
+  @override
+  String get message_store_dataChangedDuringRestore =>
+      'Data changed during restore. Your changes were kept; try again.';
+
+  @override
   String get message_store_credentialsClearFailed =>
       'Failed to clear secure credentials';
 
@@ -710,6 +808,10 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   @override
   String get message_native_error_insufficientStorage =>
       'The device is out of storage';
+
+  @override
+  String get message_native_error_archiveMediaMissing =>
+      'An asset or snapshot refers to a missing image. Check the image or export text data as JSON.';
 
   @override
   String get message_native_error_invalidFormat =>
@@ -767,6 +869,37 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
 
   @override
   String get message_analytics_title => 'Analytics';
+
+  @override
+  String get message_analytics_activeRanking => 'Daily cost of active assets';
+
+  @override
+  String get message_analytics_charts => 'Trends and breakdowns';
+
+  @override
+  String get message_analytics_review => 'Asset review';
+
+  @override
+  String get message_analytics_chartsHint =>
+      'Value, daily cost, categories and tags';
+
+  @override
+  String get message_analytics_reviewHint => 'Checkup, lifecycle and snapshots';
+
+  @override
+  String get message_analytics_today => 'Due today';
+
+  @override
+  String get message_analytics_goalHit => 'Goal reached';
+
+  @override
+  String message_analytics_untilGoal({required Object n}) {
+    return 'About $n days to goal';
+  }
+
+  @override
+  String get message_analytics_emptyHint =>
+      'Add an asset to see its daily cost and expiry reminders.';
 
   @override
   String get message_analytics_subtitle =>
@@ -993,14 +1126,18 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_notification_title => 'Valora due reminder';
 
   @override
-  String message_notification_assetExpiry(
-      {required Object date, required Object name}) {
+  String message_notification_assetExpiry({
+    required Object date,
+    required Object name,
+  }) {
     return '“$name” expires on $date; review it in advance';
   }
 
   @override
-  String message_notification_assetTarget(
-      {required Object date, required Object name}) {
+  String message_notification_assetTarget({
+    required Object date,
+    required Object name,
+  }) {
     return '“$name” has a target date of $date';
   }
 
@@ -1071,7 +1208,7 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_compose_manualTrace => 'Manual trace';
 
   @override
-  String get message_compose_aiSticker => 'AI sticker';
+  String get message_compose_aiSticker => 'Auto cutout';
 
   @override
   String get message_compose_scanBarcode => 'Scan barcode';
@@ -1621,6 +1758,18 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_editor_addons => 'Add-ons';
 
   @override
+  String get message_editor_addonFolderSize => 'Home folder size';
+
+  @override
+  String get message_editor_folderCompact => 'Small folder';
+
+  @override
+  String get message_editor_folderFour => '2 × 2';
+
+  @override
+  String get message_editor_folderNine => '3 × 3';
+
+  @override
   String get message_editor_addonHint =>
       'Track accessories, repairs, cases, and other additional costs here';
 
@@ -1829,8 +1978,10 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
       'Create snapshots to see recent asset changes here';
 
   @override
-  String message_home_timeMachineHasSnapshots(
-      {required Object label, required Object n}) {
+  String message_home_timeMachineHasSnapshots({
+    required Object label,
+    required Object n,
+  }) {
     return '$n snapshots. Latest: $label';
   }
 
@@ -2133,6 +2284,9 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_restore_invalidJson => 'Invalid JSON format';
 
   @override
+  String get message_restore_failed => 'Restore failed. Try again.';
+
+  @override
   String get message_restore_noZip => 'No ZIP archive selected';
 
   @override
@@ -2145,14 +2299,15 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
   String get message_restore_confirmTitle => 'Restore archive?';
 
   @override
-  String message_restore_confirmContent(
-      {required Object assets,
-      required Object categories,
-      required Object entries,
-      required Object media,
-      required Object sqlite,
-      required Object tags,
-      required Object wishes}) {
+  String message_restore_confirmContent({
+    required Object assets,
+    required Object categories,
+    required Object entries,
+    required Object media,
+    required Object sqlite,
+    required Object tags,
+    required Object wishes,
+  }) {
     return 'This will import $assets assets, $wishes wishes, $categories categories, $tags tags, $media media files, $entries records, and $sqlite database files. A snapshot will be created first';
   }
 
@@ -2388,7 +2543,7 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
 
   @override
   String get message_shell_tutorial_step7Subtitle =>
-      'Charts show total value, daily cost, category, and tag distribution';
+      'Review net cost, upcoming expiries and the daily cost of active assets';
 
   @override
   String get message_shell_tutorial_step7Hint =>
@@ -2419,16 +2574,15 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
       'Common entries are grouped so Settings stays navigable';
 
   @override
-  String get message_shell_tutorial_step10Title =>
-      'Quick entries: frequent tools first';
+  String get message_shell_tutorial_step10Title => 'Find a setting';
 
   @override
   String get message_shell_tutorial_step10Subtitle =>
-      'Categories, tags, backup, and tutorial replay are easy to reach';
+      'Go straight to the matching setting';
 
   @override
   String get message_shell_tutorial_step10Hint =>
-      'You can restart the tutorial from here whenever needed';
+      'Try a name like “animation” or “backup.”';
 
   @override
   String get message_onboarding_skip => 'Skip';
@@ -4754,4 +4908,225 @@ class ValoraLocalizationsEn extends ValoraLocalizations {
 
   @override
   String get literal_4b32cee8 => 'Mouse';
+
+  @override
+  String get message_iconEditor_title => 'Edit icon';
+
+  @override
+  String get message_iconEditor_changePhoto => 'Change photo';
+
+  @override
+  String get message_iconEditor_builtIn => 'Built-in icons';
+
+  @override
+  String get message_iconEditor_original => 'Original';
+
+  @override
+  String get message_iconEditor_crop => 'Crop';
+
+  @override
+  String get message_iconEditor_cutout => 'Cutout';
+
+  @override
+  String get message_iconEditor_apply => 'Apply icon';
+
+  @override
+  String get message_iconEditor_addFrame => 'Add frame';
+
+  @override
+  String get message_iconEditor_invalidPhoto =>
+      'This photo could not be opened. Choose another one.';
+
+  @override
+  String get message_iconEditor_noCutout =>
+      'No usable outline was found. You can still apply the current image.';
+
+  @override
+  String get message_iconEditor_saveFailed =>
+      'The icon could not be generated. You can keep editing and try again.';
+
+  @override
+  String get message_iconEditor_localOutline => 'Local outline';
+
+  @override
+  String get message_iconEditor_processing => 'Removing the background…';
+
+  @override
+  String get message_iconEditor_localProcessing => 'Finding a local outline…';
+
+  @override
+  String get message_iconEditor_useOutline => 'Use traced outline';
+
+  @override
+  String get message_iconEditor_traceHelp =>
+      'Trace around the subject, then use the outline.';
+
+  @override
+  String get message_iconEditor_tutorialSubtitle =>
+      'Crop, cut out or trace the same photo';
+
+  @override
+  String get message_iconEditor_tutorialHint =>
+      'Tap the icon at the top of the form and choose a photo to start.';
+
+  @override
+  String get message_settings_group_assets => 'Asset preferences';
+
+  @override
+  String get message_settings_group_system => 'System and help';
+
+  @override
+  String get message_settings_group_glass => 'Glass effects';
+
+  @override
+  String get message_settings_group_feedback => 'Haptics and feedback';
+
+  @override
+  String get message_settings_group_format => 'Statistics and formatting';
+
+  @override
+  String get message_settings_group_stickers => 'Stickers and covers';
+
+  @override
+  String get message_settings_group_export => 'Export reports';
+
+  @override
+  String get message_settings_group_reminders => 'Due reminders';
+
+  @override
+  String get message_settings_group_devices => 'Widgets and shortcuts';
+
+  @override
+  String get message_settings_group_diagnostics => 'Device diagnostics';
+
+  @override
+  String get message_settings_search => 'Search settings';
+
+  @override
+  String get message_settings_searchHint => 'Enter a setting name';
+
+  @override
+  String get message_settings_searchEmpty => 'No matching settings';
+
+  @override
+  String get message_settings_search_motionAliases =>
+      'animation transition back gesture';
+
+  @override
+  String get message_settings_search_backupAliases =>
+      'snapshot migration local restore';
+
+  @override
+  String get message_settings_search_permissionAliases =>
+      'Android permissions camera';
+
+  @override
+  String get message_settings_size_compact => 'Compact';
+
+  @override
+  String get message_settings_size_small => 'Small';
+
+  @override
+  String get message_settings_size_standard => 'Standard';
+
+  @override
+  String get message_settings_size_large => 'Large';
+
+  @override
+  String get message_settings_haptics => 'Haptic feedback';
+
+  @override
+  String get message_settings_nativeHaptics => 'Android vibration';
+
+  @override
+  String get message_settings_compactSnackbars => 'Compact notifications';
+
+  @override
+  String get message_settings_hapticsRequired =>
+      'Enable haptic feedback to change this setting';
+
+  @override
+  String get message_settings_formatPreview => 'Format preview';
+
+  @override
+  String get message_settings_stickerMode => 'Sticker processing mode';
+
+  @override
+  String get message_settings_keepCandidates => 'Keep unused candidates';
+
+  @override
+  String get message_settings_subjectStatus => 'Subject segmentation status';
+
+  @override
+  String get message_settings_modelUnchecked => 'Checked on first use';
+
+  @override
+  String get message_settings_cloudProvider => 'Sync provider';
+
+  @override
+  String get message_settings_cloudAutoUpload => 'Upload after saving';
+
+  @override
+  String get message_settings_cloudAutoStatus => 'Automatic backup status';
+
+  @override
+  String get message_settings_cloudAutoStatusReady =>
+      'No automatic backup errors';
+
+  @override
+  String get message_settings_cloudAutoStatusConflict =>
+      'Cloud data changed elsewhere. Review the conflict in cloud settings.';
+
+  @override
+  String get message_settings_cloudAutoStatusRetrying =>
+      'Automatic backup was interrupted and will retry.';
+
+  @override
+  String get message_settings_cloudAutoStatusFailed =>
+      'Automatic backup failed. Check the connection and retry in cloud settings.';
+
+  @override
+  String get message_settings_cloudAutoStatusUnavailable =>
+      'Backup status is unavailable';
+
+  @override
+  String get message_settings_cloudOnLaunch => 'Check remote backup on launch';
+
+  @override
+  String get message_settings_cloudTest => 'Test connection';
+
+  @override
+  String get message_settings_cloudUpload => 'Upload current backup';
+
+  @override
+  String get message_settings_cloudRestore => 'Restore from cloud';
+
+  @override
+  String get message_settings_cloudRestoreWarning =>
+      'The cloud backup will replace local data. You can export a local backup first.';
+
+  @override
+  String get message_settings_cloudConflict => 'Cloud version conflict';
+
+  @override
+  String get message_settings_remindersEnabled => 'Enable due reminders';
+
+  @override
+  String get message_settings_reminderStatus => 'Reminder status';
+
+  @override
+  String get literal_deviceEarbuds => 'Bluetooth earbuds';
+
+  @override
+  String get literal_deviceBand => 'Fitness band';
+
+  @override
+  String get literal_deviceSpeaker => 'Speaker';
+
+  @override
+  String get message_settings_touchLight => 'Touch lighting (experimental)';
+
+  @override
+  String get message_settings_touchLight_desc =>
+      'Lights up glass controls where you touch. Disabled with reduced motion.';
 }

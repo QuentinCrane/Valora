@@ -39,30 +39,38 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   NativeBridge.configureSystemUi();
   ErrorWidget.builder = (details) => Material(
-        color: kBg,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const LogoMark(size: 64),
-                const SizedBox(height: 14),
-                Text(tr('error.title'),
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.normal)),
-                const SizedBox(height: 8),
-                Text(tr('error.description')),
-                const SizedBox(height: 12),
-                Expanded(
-                    child: SingleChildScrollView(
-                        child: Text(details.exceptionAsString(),
-                            style: const TextStyle(fontSize: 12)))),
-              ],
+    color: kBg,
+    child: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const LogoMark(size: 64),
+            const SizedBox(height: 14),
+            Text(
+              tr('error.title'),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.normal,
+              ),
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(tr('error.description')),
+            const SizedBox(height: 12),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Text(
+                  details.exceptionAsString(),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
   runApp(const ValoraApp());
 }
 
@@ -127,6 +135,12 @@ class _ValoraAppState extends State<ValoraApp> {
             builder: (context, settings) {
               return MaterialApp(
                 debugShowCheckedModeBanner: false,
+                themeAnimationDuration: valoraMotionDuration(
+                  context,
+                  _ValoraMotion.control,
+                  reduced: Duration.zero,
+                ),
+                themeAnimationCurve: _ValoraMotion.ease,
                 onGenerateTitle: (context) => appDisplayName(context),
                 locale: settings.language.locale,
                 localeResolutionCallback: resolveAppLocale,
@@ -154,7 +168,8 @@ class _ValoraAppState extends State<ValoraApp> {
                   if (media == null) return child ?? const SizedBox.shrink();
                   return MediaQuery(
                     data: media.copyWith(
-                      disableAnimations: media.disableAnimations ||
+                      disableAnimations:
+                          media.disableAnimations ||
                           settings.motionMode == MotionMode.off,
                     ),
                     child: child ?? const SizedBox.shrink(),
@@ -163,13 +178,13 @@ class _ValoraAppState extends State<ValoraApp> {
                 home: snapshot.connectionState != ConnectionState.done
                     ? const BootPage()
                     : loadResult.isFailure
-                        ? StorageRecoveryPage(
-                            result: loadResult,
-                            onRetry: _retryBoot,
-                          )
-                        : shouldShowWelcomeFlow(loadResult)
-                            ? const OnboardingFlowPage()
-                            : const ShellPage(),
+                    ? StorageRecoveryPage(
+                        result: loadResult,
+                        onRetry: _retryBoot,
+                      )
+                    : shouldShowWelcomeFlow(loadResult)
+                    ? const OnboardingFlowPage()
+                    : const ShellPage(),
               );
             },
           ),
@@ -181,19 +196,19 @@ class _ValoraAppState extends State<ValoraApp> {
 
 ThemeData buildAppTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final scheme =
-      ColorScheme.fromSeed(seedColor: kBrand, brightness: brightness).copyWith(
-    surface: dark ? kCardDark : Colors.white,
-    onSurface: dark ? Colors.white.withOpacity(.94) : kText,
-    surfaceContainerHighest: dark ? kSoftDark : kSoft,
-    primary: dark ? const Color(0xFF8FD4FF) : kBrand,
-    onPrimary: dark ? const Color(0xFF062033) : kBrandInk,
-    secondary: dark ? const Color(0xFF4DAEE2) : kBrandStrong,
-    onSecondary: dark ? Colors.white.withOpacity(.94) : kText,
-    outline: dark
-        ? const Color(0xFF7CC6F2).withOpacity(.20)
-        : Colors.black.withOpacity(.08),
-  );
+  final scheme = ColorScheme.fromSeed(seedColor: kBrand, brightness: brightness)
+      .copyWith(
+        surface: dark ? kCardDark : Colors.white,
+        onSurface: dark ? Colors.white.withOpacity(.94) : kText,
+        surfaceContainerHighest: dark ? kSoftDark : kSoft,
+        primary: dark ? const Color(0xFF8FD4FF) : kBrand,
+        onPrimary: dark ? const Color(0xFF062033) : kBrandInk,
+        secondary: dark ? const Color(0xFF4DAEE2) : kBrandStrong,
+        onSecondary: dark ? Colors.white.withOpacity(.94) : kText,
+        outline: dark
+            ? const Color(0xFF7CC6F2).withOpacity(.20)
+            : Colors.black.withOpacity(.08),
+      );
   final theme = ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -208,7 +223,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       'HarmonyOS Sans SC',
       'MiSans',
       'Roboto',
-      'sans-serif'
+      'sans-serif',
     ],
     visualDensity: VisualDensity.standard,
     pageTransitionsTheme: const PageTransitionsTheme(
@@ -220,45 +235,66 @@ ThemeData buildAppTheme(Brightness brightness) {
   return theme.copyWith(
     textTheme: theme.textTheme.copyWith(
       displaySmall: theme.textTheme.displaySmall?.copyWith(
-          fontSize: 28,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.65,
-          height: 1.15),
+        fontSize: 28,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.65,
+        height: 1.15,
+      ),
       headlineMedium: theme.textTheme.headlineMedium?.copyWith(
-          fontSize: 19,
-          fontWeight: FontWeight.normal,
-          letterSpacing: -0.2,
-          height: 1.12),
+        fontSize: 19,
+        fontWeight: FontWeight.normal,
+        letterSpacing: -0.2,
+        height: 1.12,
+      ),
       headlineSmall: theme.textTheme.headlineSmall?.copyWith(
-          fontSize: 17,
-          fontWeight: FontWeight.normal,
-          letterSpacing: -0.12,
-          height: 1.16),
+        fontSize: 17,
+        fontWeight: FontWeight.normal,
+        letterSpacing: -0.12,
+        height: 1.16,
+      ),
       titleLarge: theme.textTheme.titleLarge?.copyWith(
-          fontSize: 17,
-          fontWeight: FontWeight.normal,
-          letterSpacing: -0.12,
-          height: 1.18),
+        fontSize: 17,
+        fontWeight: FontWeight.normal,
+        letterSpacing: -0.12,
+        height: 1.18,
+      ),
       titleMedium: theme.textTheme.titleMedium?.copyWith(
-          fontSize: 15,
-          fontWeight: FontWeight.normal,
-          letterSpacing: -0.06,
-          height: 1.2),
+        fontSize: 15,
+        fontWeight: FontWeight.normal,
+        letterSpacing: -0.06,
+        height: 1.2,
+      ),
       titleSmall: theme.textTheme.titleSmall?.copyWith(
-          fontSize: 13.5,
-          fontWeight: FontWeight.normal,
-          letterSpacing: 0,
-          height: 1.18),
+        fontSize: 13.5,
+        fontWeight: FontWeight.normal,
+        letterSpacing: 0,
+        height: 1.18,
+      ),
       bodyLarge: theme.textTheme.bodyLarge?.copyWith(
-          fontSize: 14.2, fontWeight: FontWeight.normal, height: 1.36),
+        fontSize: 14.2,
+        fontWeight: FontWeight.normal,
+        height: 1.36,
+      ),
       bodyMedium: theme.textTheme.bodyMedium?.copyWith(
-          fontSize: 13.2, fontWeight: FontWeight.normal, height: 1.34),
+        fontSize: 13.2,
+        fontWeight: FontWeight.normal,
+        height: 1.34,
+      ),
       bodySmall: theme.textTheme.bodySmall?.copyWith(
-          fontSize: 11.8, fontWeight: FontWeight.normal, height: 1.28),
+        fontSize: 11.8,
+        fontWeight: FontWeight.normal,
+        height: 1.28,
+      ),
       labelLarge: theme.textTheme.labelLarge?.copyWith(
-          fontSize: 13, fontWeight: FontWeight.normal, letterSpacing: .02),
+        fontSize: 13,
+        fontWeight: FontWeight.normal,
+        letterSpacing: .02,
+      ),
       labelMedium: theme.textTheme.labelMedium?.copyWith(
-          fontSize: 11.8, fontWeight: FontWeight.normal, letterSpacing: .02),
+        fontSize: 11.8,
+        fontWeight: FontWeight.normal,
+        letterSpacing: .02,
+      ),
     ),
     appBarTheme: AppBarTheme(
       elevation: 0,
@@ -266,6 +302,10 @@ ThemeData buildAppTheme(Brightness brightness) {
       scrolledUnderElevation: 0,
       backgroundColor: Colors.transparent,
       foregroundColor: dark ? Colors.white : kText,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+      ),
       titleTextStyle: TextStyle(
         color: dark ? Colors.white.withOpacity(.94) : kText,
         fontSize: 18,
@@ -276,9 +316,13 @@ ThemeData buildAppTheme(Brightness brightness) {
       filled: true,
       fillColor: dark ? kSoftDark.withOpacity(.88) : Colors.white,
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide.none,
+      ),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide.none,
+      ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: const BorderSide(color: kBrandStrong, width: 1.2),
@@ -298,8 +342,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: dark ? Colors.white : kText,
-        side:
-            BorderSide(color: (dark ? Colors.white : kText).withOpacity(0.08)),
+        side: BorderSide(
+          color: (dark ? Colors.white : kText).withOpacity(0.08),
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       ),
@@ -309,7 +354,9 @@ ThemeData buildAppTheme(Brightness brightness) {
       selectedColor: kBrand,
       backgroundColor: dark ? kSoftDark.withOpacity(.84) : kSoft,
       labelStyle: TextStyle(
-          color: dark ? Colors.white : kText, fontWeight: FontWeight.normal),
+        color: dark ? Colors.white : kText,
+        fontWeight: FontWeight.normal,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       side: BorderSide.none,
     ),
@@ -318,51 +365,68 @@ ThemeData buildAppTheme(Brightness brightness) {
         filled: true,
         fillColor: dark ? kSoftDark.withOpacity(.88) : Colors.white,
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(22),
-            borderSide: BorderSide.none),
+          borderRadius: BorderRadius.circular(22),
+          borderSide: BorderSide.none,
+        ),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(22),
-            borderSide: BorderSide.none),
+          borderRadius: BorderRadius.circular(22),
+          borderSide: BorderSide.none,
+        ),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(22),
-            borderSide: const BorderSide(color: kBrandStrong, width: 1.1)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          borderRadius: BorderRadius.circular(22),
+          borderSide: const BorderSide(color: kBrandStrong, width: 1.1),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
       ),
       menuStyle: MenuStyle(
         elevation: const MaterialStatePropertyAll(0),
         backgroundColor: MaterialStatePropertyAll(
-            dark ? kCardDark.withOpacity(.98) : Colors.white),
+          dark ? kCardDark.withOpacity(.98) : Colors.white,
+        ),
         shape: MaterialStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
-        padding:
-            const MaterialStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        ),
+        padding: const MaterialStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 8),
+        ),
       ),
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
         elevation: const MaterialStatePropertyAll(0),
         backgroundColor: MaterialStatePropertyAll(
-            dark ? kCardDark.withOpacity(.98) : Colors.white),
+          dark ? kCardDark.withOpacity(.98) : Colors.white,
+        ),
         shape: MaterialStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
-        side: MaterialStatePropertyAll(BorderSide(
-            color: (dark ? Colors.white : Colors.black).withOpacity(.06))),
-        padding:
-            const MaterialStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        ),
+        side: MaterialStatePropertyAll(
+          BorderSide(
+            color: (dark ? Colors.white : Colors.black).withOpacity(.06),
+          ),
+        ),
+        padding: const MaterialStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 8),
+        ),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
       elevation: 0,
       color: dark ? kCardDark.withOpacity(.98) : Colors.white,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-              color: (dark ? Colors.white : Colors.black).withOpacity(.06))),
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(
+          color: (dark ? Colors.white : Colors.black).withOpacity(.06),
+        ),
+      ),
       textStyle: TextStyle(
-          color: dark ? Colors.white : kText,
-          fontSize: 14,
-          fontWeight: FontWeight.normal),
+        color: dark ? Colors.white : kText,
+        fontSize: 14,
+        fontWeight: FontWeight.normal,
+      ),
     ),
     dialogTheme: DialogThemeData(
       elevation: 0,
@@ -370,40 +434,49 @@ ThemeData buildAppTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
       titleTextStyle: TextStyle(
-          color: dark ? Colors.white : kText,
-          fontSize: 18,
-          fontWeight: FontWeight.normal),
+        color: dark ? Colors.white : kText,
+        fontSize: 18,
+        fontWeight: FontWeight.normal,
+      ),
     ),
     datePickerTheme: DatePickerThemeData(
       backgroundColor: dark ? kCardDark : Colors.white,
       surfaceTintColor: Colors.transparent,
       headerBackgroundColor: dark ? kDarkBlueSoft : const Color(0xFFDFF3FF),
       headerForegroundColor: dark ? Colors.white : kBrandInk,
-      dayForegroundColor: MaterialStateProperty.resolveWith((states) =>
-          states.contains(MaterialState.selected)
-              ? kBrandInk
-              : (dark ? Colors.white.withOpacity(.92) : kBrandInk)),
+      dayForegroundColor: MaterialStateProperty.resolveWith(
+        (states) => states.contains(MaterialState.selected)
+            ? kBrandInk
+            : (dark ? Colors.white.withOpacity(.92) : kBrandInk),
+      ),
       dayBackgroundColor: MaterialStateProperty.resolveWith(
-          (states) => states.contains(MaterialState.selected)
-              ? kBrand
-              : states.contains(MaterialState.disabled)
-                  ? Colors.transparent
-                  : null),
-      todayForegroundColor:
-          MaterialStatePropertyAll(dark ? Colors.white : kBrandInk),
-      todayBackgroundColor:
-          MaterialStatePropertyAll(kBrand.withOpacity(dark ? .18 : .22)),
+        (states) => states.contains(MaterialState.selected)
+            ? kBrand
+            : states.contains(MaterialState.disabled)
+            ? Colors.transparent
+            : null,
+      ),
+      todayForegroundColor: MaterialStatePropertyAll(
+        dark ? Colors.white : kBrandInk,
+      ),
+      todayBackgroundColor: MaterialStatePropertyAll(
+        kBrand.withOpacity(dark ? .18 : .22),
+      ),
       todayBorder: const BorderSide(color: kBrandStrong, width: 1),
-      yearForegroundColor: MaterialStateProperty.resolveWith((states) =>
-          states.contains(MaterialState.selected)
-              ? kBrandInk
-              : (dark ? Colors.white.withOpacity(.92) : kBrandInk)),
+      yearForegroundColor: MaterialStateProperty.resolveWith(
+        (states) => states.contains(MaterialState.selected)
+            ? kBrandInk
+            : (dark ? Colors.white.withOpacity(.92) : kBrandInk),
+      ),
       yearBackgroundColor: MaterialStateProperty.resolveWith(
-          (states) => states.contains(MaterialState.selected) ? kBrand : null),
+        (states) => states.contains(MaterialState.selected) ? kBrand : null,
+      ),
       dayShape: MaterialStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
       yearShape: MaterialStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -411,35 +484,41 @@ ThemeData buildAppTheme(Brightness brightness) {
       modalBackgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(34))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+      ),
       clipBehavior: Clip.antiAlias,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      backgroundColor:
-          dark ? kCardDark.withOpacity(.96) : const Color(0xFF111214),
+      backgroundColor: dark
+          ? kCardDark.withOpacity(.96)
+          : const Color(0xFF111214),
       contentTextStyle: TextStyle(
-          color: Colors.white.withOpacity(.94), fontWeight: FontWeight.normal),
+        color: Colors.white.withOpacity(.94),
+        fontWeight: FontWeight.normal,
+      ),
     ),
     switchTheme: SwitchThemeData(
       trackOutlineColor: const MaterialStatePropertyAll(Colors.transparent),
-      thumbColor: MaterialStateProperty.resolveWith((states) =>
-          states.contains(MaterialState.selected)
-              ? (dark ? Colors.white : kBrandInk)
-              : Colors.white),
-      trackColor: MaterialStateProperty.resolveWith((states) =>
-          states.contains(MaterialState.selected)
-              ? kBrand
-              : (dark ? Colors.white12 : const Color(0xFFE6E7EA))),
+      thumbColor: MaterialStateProperty.resolveWith(
+        (states) => states.contains(MaterialState.selected)
+            ? (dark ? Colors.white : kBrandInk)
+            : Colors.white,
+      ),
+      trackColor: MaterialStateProperty.resolveWith(
+        (states) => states.contains(MaterialState.selected)
+            ? kBrand
+            : (dark ? Colors.white12 : const Color(0xFFE6E7EA)),
+      ),
     ),
   );
 }
 
 class AppScope extends InheritedNotifier<AppStore> {
   const AppScope({super.key, required AppStore store, required Widget child})
-      : super(notifier: store, child: child);
+    : super(notifier: store, child: child);
 
   static AppStore of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -538,7 +617,7 @@ class BootPage extends StatelessWidget {
   }
 }
 
-class StorageRecoveryPage extends StatelessWidget {
+class StorageRecoveryPage extends StatefulWidget {
   final StorageLoadResult result;
   final VoidCallback onRetry;
 
@@ -549,7 +628,63 @@ class StorageRecoveryPage extends StatelessWidget {
   });
 
   @override
+  State<StorageRecoveryPage> createState() => _StorageRecoveryPageState();
+}
+
+class _StorageRecoveryPageState extends State<StorageRecoveryPage> {
+  bool _busy = false;
+  String? _errorKey;
+
+  Future<void> _restoreSnapshot() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _errorKey = null;
+    });
+    final confirmed = await showDialog<bool>(
+      context: context,
+      animationStyle: _valoraDialogAnimationStyle(context),
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('store.recovery.confirmTitle')),
+        content: Text(tr('store.recovery.confirmMessage')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('common.confirm')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed != true) {
+      setState(() => _busy = false);
+      return;
+    }
+    final outcome = await context.readStore.restoreValidatedSnapshot();
+    if (!mounted) return;
+    if (outcome == StorageRecoveryOutcome.success) {
+      widget.onRetry();
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _errorKey = switch (outcome) {
+        StorageRecoveryOutcome.invalidSnapshot =>
+          'store.recovery.invalidSnapshot',
+        StorageRecoveryOutcome.dataChanged => 'store.recovery.dataChanged',
+        StorageRecoveryOutcome.unavailable => 'store.recovery.unavailable',
+        _ => 'store.recovery.restoreFailed',
+      };
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final result = widget.result;
     final fatal = result.status == StorageLoadStatus.fatalFailure;
     return GradientScaffold(
       child: SafeArea(
@@ -564,9 +699,11 @@ class StorageRecoveryPage extends StatelessWidget {
                   const LogoMark(size: 72),
                   const SizedBox(height: 22),
                   Text(
-                    tr(fatal
-                        ? 'store.recovery.fatalTitle'
-                        : 'store.recovery.title'),
+                    tr(
+                      fatal
+                          ? 'store.recovery.fatalTitle'
+                          : 'store.recovery.title',
+                    ),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 22,
@@ -615,10 +752,30 @@ class StorageRecoveryPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 22),
                   FilledButton.icon(
-                    onPressed: onRetry,
+                    onPressed: _busy ? null : widget.onRetry,
                     icon: const Icon(Icons.refresh),
                     label: Text(tr('store.recovery.retry')),
                   ),
+                  if (!fatal &&
+                      result.hasValidatedSnapshot &&
+                      result.payload != null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _restoreSnapshot,
+                      icon: const Icon(Icons.restore),
+                      label: Text(tr('store.recovery.restore')),
+                    ),
+                  ],
+                  if (_errorKey != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      tr(_errorKey!),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -636,8 +793,8 @@ class GradientScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = context.isDark;
-    return Scaffold(
-      body: Container(
+    final scaffold = Scaffold(
+      body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -647,14 +804,33 @@ class GradientScaffold extends StatelessWidget {
                     Color(0xFF071D2B),
                     Color(0xFF061522),
                     Color(0xFF0A2435),
-                    kBgDark
+                    kBgDark,
                   ]
                 : const [kSoft, kSoft, kSoft],
             stops: dark ? const [0, .42, .76, 1] : null,
           ),
         ),
-        child: child,
+        child: _ValoraMotion.stageContent(context, child),
       ),
+    );
+    // Only the foreground route should resize for the keyboard. Keep the
+    // covered route's grid, charts and glass at their resting dimensions.
+    return Builder(
+      builder: (context) {
+        final media = MediaQuery.of(context);
+        final covered = ModalRoute.isCurrentOf(context) == false;
+        return MediaQuery(
+          data: covered && media.viewInsets.bottom > 0
+              ? media.copyWith(
+                  viewInsets: media.viewInsets.copyWith(bottom: 0),
+                  padding: media.padding.copyWith(
+                    bottom: media.viewPadding.bottom,
+                  ),
+                )
+              : media,
+          child: scaffold,
+        );
+      },
     );
   }
 }
@@ -715,25 +891,47 @@ void warningHaptic() {
   HapticFeedback.heavyImpact();
 }
 
-Route<T> softRoute<T>(Widget page,
-    {ValoraRouteStyle style = ValoraRouteStyle.auto}) {
-  final resolved =
-      style == ValoraRouteStyle.auto ? valoraRouteStyleFor(page) : style;
+Route<T> softRoute<T>(
+  Widget page, {
+  ValoraRouteStyle style = ValoraRouteStyle.auto,
+}) {
+  final resolved = style == ValoraRouteStyle.auto
+      ? valoraRouteStyleFor(page)
+      : style;
 
-  // 预测式返回必须保留 MaterialPageRoute，交给 Flutter 的
-  // PredictiveBackPageTransitionsBuilder 接入 Android 系统返回进度。
-  // 自定义 PageRouteBuilder 会让系统预测式返回退化成普通返回动画。
-  return MaterialPageRoute<T>(
-    settings:
-        RouteSettings(name: 'valora:${resolved.name}:${page.runtimeType}'),
-    builder: (_) => PredictiveBackBoundary(style: resolved, child: page),
+  return _valoraFocusedRoute<T>(
+    page,
+    'valora:${resolved.name}:${page.runtimeType}',
+    style: resolved,
+    allowSnapshotting: true,
   );
 }
 
-Path smoothPathFromValues(List<double> values, Size size,
-    {double topPadding = 0, double bottomPadding = 0}) {
+bool _chartValuesRepresentable(Iterable<double> values) {
+  var minValue = double.infinity;
+  var maxValue = double.negativeInfinity;
+  var hasValues = false;
+  for (final value in values) {
+    if (!value.isFinite) return false;
+    minValue = math.min(minValue, value);
+    maxValue = math.max(maxValue, value);
+    hasValues = true;
+  }
+  return !hasValues || (math.max(maxValue, 1.0) - minValue).isFinite;
+}
+
+Path smoothPathFromValues(
+  List<double> values,
+  Size size, {
+  double topPadding = 0,
+  double bottomPadding = 0,
+}) {
   final path = Path();
-  if (values.isEmpty || size.width <= 0 || size.height <= 0) return path;
+  if (values.isEmpty ||
+      !_chartValuesRepresentable(values) ||
+      size.width <= 0 ||
+      size.height <= 0)
+    return path;
   final maxV = math.max(values.reduce(math.max), 1.0);
   final minV = values.reduce(math.min);
   final range = math.max(maxV - minV, 1.0);
@@ -758,24 +956,63 @@ Path smoothPathFromValues(List<double> values, Size size,
 
 DateTime dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
+
+final RegExp _isoDatePrefix = RegExp(r'^(\d{4})-?(\d{2})-?(\d{2})(?=$|[Tt\s])');
+final RegExp _isoTimePrefix = RegExp(
+  r'^\d{4}-?\d{2}-?\d{2}[Tt\s](\d{2})(?::?(\d{2}))?(?::?(\d{2}))?',
+);
+final RegExp _isoTimezoneOffset = RegExp(r'[+-](\d{2})(?::?(\d{2}))?$');
+
+bool _hasInvalidIsoComponents(String value) {
+  final date = _isoDatePrefix.firstMatch(value);
+  if (date == null) return false;
+  final year = int.parse(date.group(1)!);
+  final month = int.parse(date.group(2)!);
+  final day = int.parse(date.group(3)!);
+  final normalized = DateTime.utc(year, month, day);
+  if (normalized.year != year ||
+      normalized.month != month ||
+      normalized.day != day)
+    return true;
+
+  final time = _isoTimePrefix.firstMatch(value);
+  if (time == null) return false;
+  final hour = int.parse(time.group(1)!);
+  final minute = int.tryParse(time.group(2) ?? '') ?? 0;
+  final second = int.tryParse(time.group(3) ?? '') ?? 0;
+  if (hour > 23 || minute > 59 || second > 59) return true;
+  final offset = _isoTimezoneOffset.firstMatch(value);
+  if (offset == null) return false;
+  return int.parse(offset.group(1)!) > 23 ||
+      (int.tryParse(offset.group(2) ?? '') ?? 0) > 59;
+}
+
 DateTime? parseFlexibleDate(String raw) {
   var value = raw.trim();
   if (value.isEmpty) return null;
+  if (_hasInvalidIsoComponents(value)) return null;
   final now = DateTime.now();
   final lower = value.toLowerCase().replaceAll(' ', '');
   if (['今天', '今日', 'today', 'td'].contains(lower)) return dateOnly(now);
   if (['昨天', '昨日', 'yesterday', 'yd'].contains(lower))
-    return dateOnly(now.subtract(const Duration(days: 1)));
-  if (['前天'].contains(lower))
-    return dateOnly(now.subtract(const Duration(days: 2)));
+    return DateTime(now.year, now.month, now.day - 1);
+  if (['前天'].contains(lower)) return DateTime(now.year, now.month, now.day - 2);
   if (['明天', 'tomorrow', 'tm'].contains(lower))
-    return dateOnly(now.add(const Duration(days: 1)));
+    return DateTime(now.year, now.month, now.day + 1);
   final daysAgo = RegExp(r'^(\d{1,3})天前$').firstMatch(lower);
   if (daysAgo != null)
-    return dateOnly(now.subtract(Duration(days: int.parse(daysAgo.group(1)!))));
+    return DateTime(
+      now.year,
+      now.month,
+      now.day - int.parse(daysAgo.group(1)!),
+    );
   final daysLater = RegExp(r'^(\d{1,3})天后$').firstMatch(lower);
   if (daysLater != null)
-    return dateOnly(now.add(Duration(days: int.parse(daysLater.group(1)!))));
+    return DateTime(
+      now.year,
+      now.month,
+      now.day + int.parse(daysLater.group(1)!),
+    );
 
   value = value
       .replaceAll('年', '-')
@@ -790,6 +1027,7 @@ DateTime? parseFlexibleDate(String raw) {
     value = value.replaceAll('--', '-');
   }
   value = value.replaceAll(RegExp(r'^-|-$'), '');
+  if (_hasInvalidIsoComponents(value)) return null;
 
   final direct = DateTime.tryParse(value);
   if (direct != null) return dateOnly(direct);
@@ -800,7 +1038,8 @@ DateTime? parseFlexibleDate(String raw) {
         month < 1 ||
         month > 12 ||
         day < 1 ||
-        day > 31) return null;
+        day > 31)
+      return null;
     final d = DateTime(year, month, day);
     if (d.year == year && d.month == month && d.day == day) return dateOnly(d);
     return null;
@@ -846,7 +1085,6 @@ DateTime? parseFlexibleDate(String raw) {
   return null;
 }
 
-DateTime today() => DateTime.now();
 String dateText(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 String dateStorageText(DateTime value) => dateText(dateOnly(value));
@@ -905,27 +1143,36 @@ String datePickerSelectedTitle(DateTime date) => _dateLocaleIsEnglish
 int dateEpochDay(DateTime value) =>
     DateTime.utc(value.year, value.month, value.day).millisecondsSinceEpoch ~/
     Duration.millisecondsPerDay;
+// The persisted date-only format accepts four-digit years up to 9999-12-31.
+const int _maxPersistedEpochDay = 2932896;
+const int _minPersistedEpochDay = -719528;
+
+DateTime? _calendarDateOffset(DateTime date, int days) {
+  final origin = dateEpochDay(date);
+  if (days < _minPersistedEpochDay - origin ||
+      days > _maxPersistedEpochDay - origin)
+    return null;
+  final target = DateTime.fromMillisecondsSinceEpoch(
+    (origin + days) * Duration.millisecondsPerDay,
+    isUtc: true,
+  );
+  return DateTime(target.year, target.month, target.day);
+}
+
 DateTime? dateFromEpochDay(dynamic raw) {
   final text = raw?.toString().trim() ?? '';
   if (text.isEmpty || text == 'null') return null;
   final day = int.tryParse(text);
-  if (day == null || day <= 1) return null;
+  if (day == null || day <= 1 || day > _maxPersistedEpochDay) return null;
   final utc = DateTime.fromMillisecondsSinceEpoch(
-      day * Duration.millisecondsPerDay,
-      isUtc: true);
+    day * Duration.millisecondsPerDay,
+    isUtc: true,
+  );
   if (_looksLikeEpochDefault(utc)) return null;
   return DateTime(utc.year, utc.month, utc.day);
 }
 
-/// UI helper only. Do not use this for persisted required fields unless the
-/// caller deliberately provides a stable fallback.
-DateTime parseDate(String raw, {DateTime? fallback}) =>
-    parseFlexibleDate(raw) ?? fallback ?? today();
-DateTime? parseUserDateOrNull(String raw) =>
-    parseFlexibleDate(raw.trim()) == null
-        ? null
-        : dateOnly(parseFlexibleDate(raw.trim())!);
-DateTime? parseOptionalUserDate(String raw) {
+DateTime? parseUserDateOrNull(String raw) {
   final text = raw.trim();
   if (text.isEmpty) return null;
   final parsed = parseFlexibleDate(text);
@@ -934,6 +1181,14 @@ DateTime? parseOptionalUserDate(String raw) {
 
 bool _looksLikeEpochDefault(DateTime value) => value.year <= 1971;
 
+DateTime? _persistedDateFromNumericTimestamp(int numeric) {
+  if (numeric <= 0) return null;
+  final millis = numeric > 100000000000 ? numeric : numeric * 1000;
+  if (millis > 8640000000000000) return null;
+  final date = DateTime.fromMillisecondsSinceEpoch(millis);
+  return _looksLikeEpochDefault(date) ? null : date;
+}
+
 DateTime? parseOptionalPersistedDate(dynamic raw) {
   if (raw == null) return null;
   final text = raw.toString().trim();
@@ -941,18 +1196,14 @@ DateTime? parseOptionalPersistedDate(dynamic raw) {
 
   if (RegExp(r'^\d{6}$|^\d{8}$').hasMatch(text)) {
     final compact = parseFlexibleDate(text);
-    if (compact != null && !_looksLikeEpochDefault(compact)) return compact;
+    return compact != null && !_looksLikeEpochDefault(compact) ? compact : null;
   }
 
   // Some old bridge / JSON paths may accidentally persist milliseconds or seconds.
   // Treat 0 / 1 / epoch-like values as missing instead of converting them to 1970-01-01.
   final numeric = int.tryParse(text);
   if (numeric != null) {
-    if (numeric <= 0) return null;
-    final fromMillis = numeric > 100000000000
-        ? DateTime.fromMillisecondsSinceEpoch(numeric)
-        : DateTime.fromMillisecondsSinceEpoch(numeric * 1000);
-    return _looksLikeEpochDefault(fromMillis) ? null : fromMillis;
+    return _persistedDateFromNumericTimestamp(numeric);
   }
 
   final parsed = parseFlexibleDate(text);
@@ -964,14 +1215,11 @@ DateTime? parseOptionalPersistedDateTime(dynamic raw) {
   if (raw == null) return null;
   final text = raw.toString().trim();
   if (text.isEmpty || text == 'null') return null;
+  if (_hasInvalidIsoComponents(text)) return null;
 
   final numeric = int.tryParse(text);
   if (numeric != null) {
-    if (numeric <= 0) return null;
-    final fromMillis = numeric > 100000000000
-        ? DateTime.fromMillisecondsSinceEpoch(numeric)
-        : DateTime.fromMillisecondsSinceEpoch(numeric * 1000);
-    return _looksLikeEpochDefault(fromMillis) ? null : fromMillis;
+    return _persistedDateFromNumericTimestamp(numeric);
   }
 
   final direct =
@@ -991,14 +1239,6 @@ DateTime parsePersistedDateTime(dynamic raw, {DateTime? fallback}) {
   return DateTime.now();
 }
 
-DateTime parsePersistedDate(dynamic raw, {DateTime? fallback}) {
-  final parsed = parseOptionalPersistedDate(raw);
-  if (parsed != null) return dateOnly(parsed);
-  if (fallback != null && !_looksLikeEpochDefault(fallback))
-    return dateOnly(fallback);
-  return dateOnly(DateTime.now());
-}
-
 DateTime parsePersistedRequiredDate(dynamic raw, {DateTime? fallback}) {
   final parsed = parseOptionalPersistedDate(raw);
   if (parsed != null) return dateOnly(parsed);
@@ -1010,42 +1250,79 @@ DateTime parsePersistedRequiredDate(dynamic raw, {DateTime? fallback}) {
 }
 
 int diffDaysInclusive(DateTime start, DateTime end) {
-  final a = DateTime(start.year, start.month, start.day);
-  final b = DateTime(end.year, end.month, end.day);
-  return math.max(1, b.difference(a).inDays + 1);
+  return math.max(1, dateEpochDay(end) - dateEpochDay(start) + 1);
 }
 
-double asDouble(dynamic value, {double fallback = 0}) {
-  if (value is num) return value.toDouble();
+String _normalizedNumericText(dynamic value) {
   final text = value?.toString().trim() ?? '';
-  final normalized = text
-      .replaceAll('，', ',')
-      .replaceAll(RegExp(r'[,¥￥元\s]'), '')
-      .replaceAll(RegExp(r'[^0-9+\-.]'), '');
-  return double.tryParse(normalized) ?? fallback;
+  return text.replaceAll('，', ',').replaceAll(RegExp(r'[,¥￥元\s]'), '');
+}
+
+double? _parseFlexibleDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  final normalized = _normalizedNumericText(value);
+  return double.tryParse(normalized) ??
+      double.tryParse(normalized.replaceAll(RegExp(r'[^0-9+\-.]'), ''));
+}
+
+double asDouble(dynamic value, {double fallback = 0}) =>
+    _parseFlexibleDouble(value) ?? fallback;
+
+String _decimalInputText(double? value) {
+  if (value == null) return '';
+  final text = value.toString();
+  final exponentAt = text.indexOf('e');
+  if (exponentAt < 0) {
+    return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+  // The amount fields accept decimal notation.
+  final sign = value.isNegative ? '-' : '';
+  final mantissa = text.substring(sign.length, exponentAt);
+  final dot = mantissa.indexOf('.');
+  final digits = mantissa.replaceFirst('.', '');
+  final point =
+      (dot < 0 ? mantissa.length : dot) +
+      int.parse(text.substring(exponentAt + 1));
+  if (point <= 0) return '${sign}0.${'0' * -point}$digits';
+  if (point >= digits.length) {
+    return '$sign$digits${'0' * (point - digits.length)}';
+  }
+  return '$sign${digits.substring(0, point)}.${digits.substring(point)}';
 }
 
 double? parseUserDouble(dynamic value) {
   if (value is num) return value.toDouble();
   final text = value?.toString().trim() ?? '';
   if (text.isEmpty) return null;
-  final normalized =
-      text.replaceAll('，', ',').replaceAll(RegExp(r'[,¥￥元\s]'), '');
+  final normalized = text
+      .replaceAll('，', ',')
+      .replaceAll(RegExp(r'[,¥￥元\s]'), '');
   if (!RegExp(r'^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$').hasMatch(normalized)) {
     return null;
   }
   return double.tryParse(normalized);
 }
 
-int asInt(dynamic value, {int fallback = 0}) {
-  if (value is num) return value.round();
-  final text = value?.toString().trim() ?? '';
-  final normalized = text
-      .replaceAll('，', ',')
-      .replaceAll(RegExp(r'[,¥￥元\s]'), '')
-      .replaceAll(RegExp(r'[^0-9+\-.]'), '');
-  return double.tryParse(normalized)?.round() ?? fallback;
+int? _parseFlexibleInt(dynamic value) {
+  if (value is int) return value;
+  if (value is! num) {
+    final normalized = _normalizedNumericText(value);
+    if (RegExp(r'^[+-]?\d+$').hasMatch(normalized)) {
+      return int.tryParse(normalized);
+    }
+  }
+  final parsed = _parseFlexibleDouble(value);
+  const int64Limit = 9223372036854775808.0;
+  if (parsed == null ||
+      !parsed.isFinite ||
+      parsed < -int64Limit ||
+      parsed >= int64Limit)
+    return null;
+  return parsed.round();
 }
+
+int asInt(dynamic value, {int fallback = 0}) =>
+    _parseFlexibleInt(value) ?? fallback;
 
 List<String> splitTags(String raw) => raw
     .split(RegExp(r'[,，、\s]+'))
@@ -1065,7 +1342,11 @@ Color parseColor(String raw, {Color fallback = kBrand}) {
 final RegExp _moneyThousandsPattern = RegExp(r'\B(?=(\d{3})+(?!\d))');
 
 String money(double value, AppSettings settings) {
+  if (!value.isFinite) return tr('common.valueOutOfRange');
   final fixed = value.toStringAsFixed(settings.decimalPlaces);
+  if (fixed.contains('e') || fixed.contains('E')) {
+    return '${settings.currencyUnit}$fixed';
+  }
   final parts = fixed.split('.');
   var integer = parts.first;
   if (settings.useThousandsSeparator) {
@@ -1110,9 +1391,7 @@ String durationWithCalendarText(int days, DurationMode mode) {
   return '$base · $calendar';
 }
 
-enum AssetStatus { serving, retired, sold }
-
-enum WishStatus { active, archived }
+enum AssetStatus { serving, retired, sold, gifted }
 
 enum AssetValueMode { priced, priceless }
 
@@ -1133,6 +1412,10 @@ enum MotionMode { full, reduced, off }
 enum SortMode { dailyCost, price, days, recent }
 
 extension AssetStatusX on AssetStatus {
+  bool get noLongerOwned =>
+      this == AssetStatus.sold || this == AssetStatus.gifted;
+  bool get usesEndDate =>
+      this == AssetStatus.retired || this == AssetStatus.gifted;
   String get label {
     switch (this) {
       case AssetStatus.serving:
@@ -1141,6 +1424,8 @@ extension AssetStatusX on AssetStatus {
         return '退役';
       case AssetStatus.sold:
         return '卖出';
+      case AssetStatus.gifted:
+        return '送人';
     }
   }
 
@@ -1149,8 +1434,9 @@ extension AssetStatusX on AssetStatus {
   String get value => name;
   static AssetStatus fromValue(String? value) {
     return AssetStatus.values.firstWhere(
-        (e) => e.name == value || e.label == value,
-        orElse: () => AssetStatus.serving);
+      (e) => e.name == value || e.label == value,
+      orElse: () => AssetStatus.serving,
+    );
   }
 }
 
@@ -1192,8 +1478,9 @@ extension TargetModeX on TargetMode {
 
   static TargetMode fromValue(String? value) {
     return TargetMode.values.firstWhere(
-        (e) => e.name == value || e.label == value,
-        orElse: () => TargetMode.none);
+      (e) => e.name == value || e.label == value,
+      orElse: () => TargetMode.none,
+    );
   }
 }
 
@@ -1211,13 +1498,13 @@ String assetMetricLabel(Asset asset) =>
 
 String assetMetricValueText(Asset asset, AppSettings settings) =>
     asset.isPriceless
-        ? durationWithCalendarText(asset.serviceDays, settings.durationMode)
-        : '${money(asset.dailyCost, settings)} ${tr('time.perDay')}';
+    ? durationWithCalendarText(asset.serviceDays, settings.durationMode)
+    : '${money(asset.dailyCost, settings)} ${tr('time.perDay')}';
 
 String assetMetricCompactValue(Asset asset, AppSettings settings) =>
     asset.isPriceless
-        ? '${asset.serviceDays}'
-        : money(asset.dailyCost, settings);
+    ? '${asset.serviceDays}'
+    : money(asset.dailyCost, settings);
 
 String assetMetricCompactSuffix(Asset asset) =>
     asset.isPriceless ? ' ${tr('time.day')}' : tr('time.perDay');
@@ -1255,8 +1542,9 @@ extension StickerEngineModeX on StickerEngineMode {
 
   static StickerEngineMode fromValue(String? value) {
     return StickerEngineMode.values.firstWhere(
-        (e) => e.name == value || e.label == value,
-        orElse: () => StickerEngineMode.balanced);
+      (e) => e.name == value || e.label == value,
+      orElse: () => StickerEngineMode.balanced,
+    );
   }
 }
 
@@ -1285,8 +1573,9 @@ extension GlassEffectModeX on GlassEffectMode {
 
   static GlassEffectMode fromValue(String? value) {
     return GlassEffectMode.values.firstWhere(
-        (e) => e.name == value || e.label == value,
-        orElse: () => GlassEffectMode.liquid);
+      (e) => e.name == value || e.label == value,
+      orElse: () => GlassEffectMode.liquid,
+    );
   }
 }
 
@@ -1308,8 +1597,9 @@ extension MotionModeX on MotionMode {
 
   static MotionMode fromValue(String? value) {
     return MotionMode.values.firstWhere(
-        (e) => e.name == value || e.label == value,
-        orElse: () => MotionMode.full);
+      (e) => e.name == value || e.label == value,
+      orElse: () => MotionMode.full,
+    );
   }
 }
 
@@ -1329,8 +1619,9 @@ extension HomeViewModeX on HomeViewMode {
 
   static HomeViewMode fromValue(String? value) {
     return HomeViewMode.values.firstWhere(
-        (e) => e.name == value || e.label == value,
-        orElse: () => HomeViewMode.grid);
+      (e) => e.name == value || e.label == value,
+      orElse: () => HomeViewMode.grid,
+    );
   }
 }
 

@@ -8,7 +8,13 @@
 - 返回使用对应的 Flutter 共享元素；快速返回、来源移除以及返回手势取消均保留可用的导航与表单状态。
 - 仅在完整动画模式下启用共享转场，减少动画、关闭动画和系统禁用动画沿用现有轻量路径。
 
-当前没有将 SharedView Kit 接入正式应用，也没有提供模拟系统 SDK 的模式开关。已验证的 SDK 限制与设备结果见 [SharedView 接入可行性](SHAREDVIEW_MOTION_FEASIBILITY.md) 和 [真机验证记录](../../experiments/sharedview_probe/VALIDATION.md)。
+## 0.81.0 可选封面预览
+
+标准构建保留 API 24 和 Flutter 共享转场。实验构建在 API 26 及以上使用 [官方示例](https://gitee.com/itgsa_sharedviewkit/SharedViewDemo) 附带的 SharedView Kit 1.0.0.5。设置 Gradle 属性 `sharedViewAar` 或环境变量 `ORG_GRADLE_PROJECT_sharedViewAar` 指向本机 AAR 的绝对路径。构建脚本核对 SHA-256，仓库不包含 SDK 二进制。
+
+仅详情封面放大使用独立 Activity。完整动画模式下，原生端检查窗口焦点、系统动画和协议，支持时接收 Flutter 封面像素及起点坐标。SDK 无法创建启动参数时回退到 Flutter。窗口旋转或尺寸变化后跳过旧坐标回传。资产列表、详情与编辑仍使用同一 Flutter 引擎。
+
+已编译标准版和 SDK 实验版，在 API 36 模拟器上检查了回退。原生开合、快速返回和手势取消仍需在协议大于零的设备上验证。历史记录见 [接入可行性](SHAREDVIEW_MOTION_FEASIBILITY.md) 和 [真机验证记录](../../experiments/sharedview_probe/VALIDATION.md)。
 
 ## 验证记录
 

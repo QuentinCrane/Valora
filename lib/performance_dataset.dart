@@ -48,10 +48,7 @@ class ValoraPerformanceDataset {
   final ValoraBenchmarkScale scale;
   final int seed;
 
-  ValoraPerformanceDataset({
-    required this.scale,
-    this.seed = defaultSeed,
-  });
+  ValoraPerformanceDataset({required this.scale, this.seed = defaultSeed});
 
   int get assetCount => scale.assetCount;
   int get mediaCount => scale.mediaCount;
@@ -60,38 +57,38 @@ class ValoraPerformanceDataset {
   late final List<Map<String, dynamic>> _wishes = _buildWishes();
 
   Map<String, dynamic> toPersistedMap() => {
-        'storageSchemaVersion': 1,
-        'exportSchemaVersion': 3,
-        'version': 3,
-        'appVersion': '0.80.2+82',
-        'generatedBy': 'valora-performance-benchmark',
-        'settings': {
-          'onboardingCompleted': true,
-          'glassEffectMode': 'classic',
-          'language': 'zhHant',
-        },
-        'categories': _buildCategories(),
-        'tags': _buildTags(),
-        'assets': _assets,
-        'wishes': _wishes,
-        'recoveryRecords': const <Map<String, dynamic>>[],
-        'reminders': const <Map<String, dynamic>>[],
-        'snapshots': const <Map<String, dynamic>>[],
-        'benchmark': {
-          'seed': seed,
-          'scale': scale.name,
-          'assetCount': assetCount,
-          'mediaCount': mediaCount,
-        },
-        'benchmarkMedia': List<Map<String, dynamic>>.generate(
-          mediaCount,
-          (index) => {
-            'id': 'media-$index',
-            'relativePath': 'media/placeholder-$index.bin',
-            'bytes': 2048,
-          },
-        ),
-      };
+    'storageSchemaVersion': 1,
+    'exportSchemaVersion': 3,
+    'version': 3,
+    'appVersion': '0.81.2+86',
+    'generatedBy': 'valora-performance-benchmark',
+    'settings': {
+      'onboardingCompleted': true,
+      'glassEffectMode': 'classic',
+      'language': 'zhHant',
+    },
+    'categories': _buildCategories(),
+    'tags': _buildTags(),
+    'assets': _assets,
+    'wishes': _wishes,
+    'recoveryRecords': const <Map<String, dynamic>>[],
+    'reminders': const <Map<String, dynamic>>[],
+    'snapshots': const <Map<String, dynamic>>[],
+    'benchmark': {
+      'seed': seed,
+      'scale': scale.name,
+      'assetCount': assetCount,
+      'mediaCount': mediaCount,
+    },
+    'benchmarkMedia': List<Map<String, dynamic>>.generate(
+      mediaCount,
+      (index) => {
+        'id': 'media-$index',
+        'relativePath': 'media/placeholder-$index.bin',
+        'bytes': 2048,
+      },
+    ),
+  };
 
   String toJson({int? targetBytes}) {
     final data = toPersistedMap();
@@ -144,17 +141,19 @@ class ValoraPerformanceDataset {
     final random = _DeterministicSequence(seed);
     return List<Map<String, dynamic>>.generate(assetCount, (index) {
       final purchaseDate = baseDate.subtract(
-          Duration(days: 1 + random.nextInt(720), hours: random.nextInt(24)));
+        Duration(days: 1 + random.nextInt(720), hours: random.nextInt(24)),
+      );
       final priceless = index % 23 == 0;
       final status = priceless
           ? (index % 2 == 0 ? 'serving' : 'retired')
           : index % 17 == 0
-              ? 'sold'
-              : index % 11 == 0
-                  ? 'retired'
-                  : 'serving';
+          ? 'sold'
+          : index % 11 == 0
+          ? 'retired'
+          : 'serving';
       final lifecycleDate = purchaseDate.add(
-          Duration(days: 1 + random.nextInt(120), hours: random.nextInt(12)));
+        Duration(days: 1 + random.nextInt(120), hours: random.nextInt(12)),
+      );
       final price = priceless ? 0.0 : 40.0 + random.nextInt(4000);
       final tags = <String>['tag-${random.nextInt(16)}'];
       if (index % 5 == 0) tags.add('tag-${random.nextInt(16)}');
@@ -169,7 +168,7 @@ class ValoraPerformanceDataset {
                 'followParentPurchaseDate': true,
                 'includeInTotal': true,
                 'includeInDailyCost': index.isEven,
-              }
+              },
             ]
           : const <Map<String, dynamic>>[];
       return {

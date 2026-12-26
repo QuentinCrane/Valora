@@ -1,0 +1,37 @@
+{
+  "model": "Google sdk_gphone64_x86_64",
+  "api": "36",
+  "logicalCpu": "2",
+  "guestMemory": "MemTotal:        2532304 kB",
+  "display": "    mActiveModeId=1     mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2400, xDpi=420.0, yDpi=420.0, peakRefreshRate=60.000004, vsyncRate=60.000004, appVsyncOffsetNanos=1000000, presentationDeadlineNanos=16666666, supportedHdrTypes=[], group=0}",
+  "samples": [
+    {
+      "glass": "classic",
+      "frames": 305,
+      "distanceDp": 320,
+      "sweeps": 20,
+      "buildP50ms": 1.044,
+      "buildP95ms": 6.385,
+      "rasterP50ms": 17.473,
+      "rasterP95ms": 28.103,
+      "over8ms": 305,
+      "over16ms": 178,
+      "variant": "after",
+      "run": 1
+    },
+    {
+      "glass": "liquid",
+      "frames": 268,
+      "distanceDp": 320,
+      "sweeps": 20,
+      "buildP50ms": 1.15,
+      "buildP95ms": 7.54,
+      "rasterP50ms": 20.929,
+      "rasterP95ms": 34.51,
+      "over8ms": 268,
+      "over16ms": 215,
+      "variant": "after",
+      "run": 1
+    }
+  ]
+}

@@ -5,11 +5,17 @@ void main() {
   test('keeps widget targets and error codes stable on the wire', () {
     expect(WidgetRefreshTarget.snapshot.wireName, 'snapshot');
     expect(
-        NativeBridgeErrorCode.permissionDenied.wireName, 'permission_denied');
-    expect(NativeBridgeErrorCodeX.fromWire('SECURITY_EXCEPTION'),
-        NativeBridgeErrorCode.permissionDenied);
-    expect(NativeBridgeErrorCodeX.fromWire('future_code'),
-        NativeBridgeErrorCode.unknown);
+      NativeBridgeErrorCode.permissionDenied.wireName,
+      'permission_denied',
+    );
+    expect(
+      NativeBridgeErrorCodeX.fromWire('SECURITY_EXCEPTION'),
+      NativeBridgeErrorCode.permissionDenied,
+    );
+    expect(
+      NativeBridgeErrorCodeX.fromWire('future_code'),
+      NativeBridgeErrorCode.unknown,
+    );
   });
 
   test('models native cancellation and failures without Flutter types', () {

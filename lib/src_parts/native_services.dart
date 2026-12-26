@@ -4,6 +4,13 @@ class NativeBridge {
   static const MethodChannel _channel = MethodChannel('valora/native');
   static const Duration _callTimeout = Duration(seconds: 30);
   static const Duration _backgroundCallTimeout = Duration(minutes: 5);
+  static final _operationProgress =
+      StreamController<NativeOperationProgress>.broadcast();
+  static final _cloudBackupStatusChanges = StreamController<void>.broadcast();
+  static Stream<NativeOperationProgress> get operationProgress =>
+      _operationProgress.stream;
+  static Stream<void> get cloudBackupStatusChanges =>
+      _cloudBackupStatusChanges.stream;
 
   static Future<NativeBridgeResult<T>> _callResult<T>(
     String method, {
@@ -16,18 +23,21 @@ class NativeBridge {
       final pending = _channel.invokeMethod<Object?>(method, args);
       raw = await (timeout == null ? pending : pending.timeout(timeout));
     } on PlatformException catch (error) {
-      return NativeBridgeResult.failure(NativeBridgeError(
-        NativeBridgeErrorCodeX.fromWire(error.code),
-      ));
+      return NativeBridgeResult.failure(
+        NativeBridgeError(NativeBridgeErrorCodeX.fromWire(error.code)),
+      );
     } on MissingPluginException {
       return const NativeBridgeResult.failure(
-          NativeBridgeError(NativeBridgeErrorCode.notImplemented));
+        NativeBridgeError(NativeBridgeErrorCode.notImplemented),
+      );
     } on TimeoutException {
       return const NativeBridgeResult.failure(
-          NativeBridgeError(NativeBridgeErrorCode.timeout));
+        NativeBridgeError(NativeBridgeErrorCode.timeout),
+      );
     } catch (_) {
       return const NativeBridgeResult.failure(
-          NativeBridgeError(NativeBridgeErrorCode.unknown));
+        NativeBridgeError(NativeBridgeErrorCode.unknown),
+      );
     }
 
     if (raw is Map && raw['status'] != null) {
@@ -37,7 +47,8 @@ class NativeBridge {
         final errorMap = raw['error'];
         final code = errorMap is Map ? errorMap['code'] : errorMap;
         return NativeBridgeResult.failure(
-            NativeBridgeError(NativeBridgeErrorCodeX.fromWire(code)));
+          NativeBridgeError(NativeBridgeErrorCodeX.fromWire(code)),
+        );
       }
       if (status == 'success') raw = raw['data'];
     }
@@ -47,45 +58,57 @@ class NativeBridge {
     }
     if (raw != null && raw is! T) {
       return const NativeBridgeResult.failure(
-          NativeBridgeError(NativeBridgeErrorCode.invalidFormat));
+        NativeBridgeError(NativeBridgeErrorCode.invalidFormat),
+      );
     }
     return NativeBridgeResult.success(raw as T?);
   }
 
-  static Future<T?> _call<T>(String method,
-      [Map<String, dynamic>? args]) async {
+  static Future<T?> _call<T>(
+    String method, [
+    Map<String, dynamic>? args,
+  ]) async {
     return (await _callResult<T>(method, args: args)).value;
   }
 
   static NativeBridgeResult<Map<String, dynamic>> _decodeJsonMapResult(
-      NativeBridgeResult<String> result) {
+    NativeBridgeResult<String> result,
+  ) {
+    if (result.isCancelled) return const NativeBridgeResult.cancelled();
     if (!result.isSuccess) {
-      return NativeBridgeResult.failure(result.error ??
-          const NativeBridgeError(NativeBridgeErrorCode.unknown));
+      return NativeBridgeResult.failure(
+        result.error ?? const NativeBridgeError(NativeBridgeErrorCode.unknown),
+      );
     }
     final raw = result.value;
     if (raw == null || raw.trim().isEmpty) {
       return const NativeBridgeResult.failure(
-          NativeBridgeError(NativeBridgeErrorCode.invalidFormat));
+        NativeBridgeError(NativeBridgeErrorCode.invalidFormat),
+      );
     }
     final decoded = nativeJsonMap(raw);
     if (decoded.isEmpty) {
       return const NativeBridgeResult.failure(
-          NativeBridgeError(NativeBridgeErrorCode.invalidFormat));
+        NativeBridgeError(NativeBridgeErrorCode.invalidFormat),
+      );
     }
     return NativeBridgeResult.success(decoded);
   }
 
   static NativeBridgeResult<Map<String, dynamic>> _decodeMapResult(
-      NativeBridgeResult<Object> result) {
+    NativeBridgeResult<Object> result,
+  ) {
     if (!result.isSuccess) {
-      return NativeBridgeResult.failure(result.error ??
-          const NativeBridgeError(NativeBridgeErrorCode.invalidFormat));
+      return NativeBridgeResult.failure(
+        result.error ??
+            const NativeBridgeError(NativeBridgeErrorCode.invalidFormat),
+      );
     }
     final value = result.value;
     if (value is! Map) {
       return const NativeBridgeResult.failure(
-          NativeBridgeError(NativeBridgeErrorCode.invalidFormat));
+        NativeBridgeError(NativeBridgeErrorCode.invalidFormat),
+      );
     }
     return NativeBridgeResult.success(Map<String, dynamic>.from(value));
   }
@@ -98,8 +121,10 @@ class NativeBridge {
     await _fireAndForget('haptic', {'style': style});
   }
 
-  static Future<void> _fireAndForget(String method,
-      [Map<String, dynamic>? args]) async {
+  static Future<void> _fireAndForget(
+    String method, [
+    Map<String, dynamic>? args,
+  ]) async {
     try {
       await _channel.invokeMethod<Object?>(method, args);
     } catch (_) {
@@ -111,84 +136,104 @@ class NativeBridge {
   // Android resolves media requests when the user leaves the system picker.
   // Inference has its own native timeout after a photo is selected.
   static Future<NativeBridgeResult<String>> pickImageResult() =>
-      _callResult<String>('pickImage',
-          nullMeansCancellation: true, timeout: null);
+      _callResult<String>(
+        'pickImage',
+        nullMeansCancellation: true,
+        timeout: null,
+      );
 
   static Future<String?> pickImage() async => (await pickImageResult()).value;
 
   static Future<String?> pickNativeDate({String? initialDate, String? title}) =>
       _call<String>('pickNativeDate', {
         'initialDate': initialDate ?? '',
-        'title': title ?? tr('common.pickDate')
+        'title': title ?? tr('common.pickDate'),
       });
 
   static Future<NativeBridgeResult<String>> capturePhotoResult() =>
-      _callResult<String>('capturePhoto',
-          nullMeansCancellation: true, timeout: null);
+      _callResult<String>(
+        'capturePhoto',
+        nullMeansCancellation: true,
+        timeout: null,
+      );
 
   static Future<String?> capturePhoto() async =>
       (await capturePhotoResult()).value;
 
   static Future<NativeBridgeResult<String>> scanBarcodeFromImageResult() =>
-      _callResult<String>('scanBarcodeFromImage',
-          nullMeansCancellation: true, timeout: null);
+      _callResult<String>(
+        'scanBarcodeFromImage',
+        nullMeansCancellation: true,
+        timeout: null,
+      );
 
   static Future<String?> scanBarcodeFromImage() async =>
       (await scanBarcodeFromImageResult()).value;
 
   static Future<NativeBridgeResult<String>> recognizeReceiptFromImageResult() =>
-      _callResult<String>('recognizeReceiptFromImage',
-          nullMeansCancellation: true, timeout: null);
+      _callResult<String>(
+        'recognizeReceiptFromImage',
+        nullMeansCancellation: true,
+        timeout: null,
+      );
 
   static Future<String?> recognizeReceiptFromImage() async =>
       (await recognizeReceiptFromImageResult()).value;
 
-  static Future<NativeBridgeResult<String>> cutoutImageFromPickerResult() =>
-      _callResult<String>('cutoutImageFromPicker',
-          nullMeansCancellation: true, timeout: null);
-
-  static Future<String?> cutoutImageFromPicker() async =>
-      (await cutoutImageFromPickerResult()).value;
-
-  static Future<NativeBridgeResult<Map<String, dynamic>>>
-      cutoutImageFromPickerDetailedResult() async {
-    final result = await _callResult<String>('cutoutImageFromPickerDetailed',
-        nullMeansCancellation: true, timeout: null);
+  static Future<NativeBridgeResult<Map<String, dynamic>>> cutoutImageDetailed(
+    String sourceUri,
+    String operationId,
+  ) async {
+    final result = await _callResult<String>(
+      'cutoutImageDetailed',
+      args: {'sourceUri': sourceUri, 'operationId': operationId},
+    );
     return _decodeJsonMapResult(result);
   }
 
-  static Future<Map<String, dynamic>> cutoutImageFromPickerDetailed() async =>
-      (await cutoutImageFromPickerDetailedResult()).value ??
-      <String, dynamic>{};
+  static Future<void> discardStickerCutout(String operationId) async {
+    await _callResult<bool>(
+      'discardStickerCutout',
+      args: {'operationId': operationId},
+    );
+  }
 
-  static Future<NativeBridgeResult<Object>> setStickerEngineConfigResult(
-      {required String mode, required bool keepCandidates}) async {
+  static Future<NativeBridgeResult<Object>> setStickerEngineConfigResult({
+    required String mode,
+    required bool keepCandidates,
+  }) async {
     return _callResult<Object>(
       'setStickerEngineConfig',
       args: {'mode': mode, 'keepCandidates': keepCandidates},
     );
   }
 
-  static Future<void> setStickerEngineConfig(
-      {required String mode, required bool keepCandidates}) async {
+  static Future<void> setStickerEngineConfig({
+    required String mode,
+    required bool keepCandidates,
+  }) async {
     await setStickerEngineConfigResult(
-        mode: mode, keepCandidates: keepCandidates);
+      mode: mode,
+      keepCandidates: keepCandidates,
+    );
   }
 
   static Future<Map<String, dynamic>> getStickerEngineConfig() async =>
       nativeJsonMap(await _call<String>('getStickerEngineConfig'));
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      getSubjectSegmentationStatusResult() async {
+  getSubjectSegmentationStatusResult() async {
     final result = await _callResult<String>('getSubjectSegmentationStatus');
     return _decodeJsonMapResult(result);
   }
 
   static Future<NativeBridgeResult<String>> persistImageUriResult(String uri) =>
-      _callResult<String>('persistImageUri',
-          args: {'uri': uri},
-          nullMeansCancellation: true,
-          timeout: _backgroundCallTimeout);
+      _callResult<String>(
+        'persistImageUri',
+        args: {'uri': uri},
+        nullMeansCancellation: true,
+        timeout: _backgroundCallTimeout,
+      );
 
   static Future<String?> persistImageUri(String uri) async =>
       (await persistImageUriResult(uri)).value;
@@ -206,47 +251,53 @@ class NativeBridge {
     await writeClipboardResult(text);
   }
 
-  static Future<NativeBridgeResult<String>> importTextFileResult(
-          {String mimeType = '*/*'}) =>
-      _callResult<String>('importTextFile',
-          args: {'mimeType': mimeType},
-          nullMeansCancellation: true,
-          timeout: _backgroundCallTimeout);
+  static Future<NativeBridgeResult<String>> importTextFileResult({
+    String mimeType = '*/*',
+  }) => _callResult<String>(
+    'importTextFile',
+    args: {'mimeType': mimeType},
+    nullMeansCancellation: true,
+    timeout: null,
+  );
 
   static Future<String?> importTextFile({String mimeType = '*/*'}) async =>
       (await importTextFileResult(mimeType: mimeType)).value;
 
-  static Future<NativeBridgeResult<String>> exportTextFileResult(
-          {required String fileName,
-          required String text,
-          String mimeType = 'text/plain'}) =>
-      _callResult<String>('exportTextFile',
-          args: {
-            'fileName': fileName,
-            'mimeType': mimeType,
-            'text': text,
-          },
-          nullMeansCancellation: true,
-          timeout: _backgroundCallTimeout);
+  static Future<NativeBridgeResult<String>> exportTextFileResult({
+    required String fileName,
+    required String text,
+    String mimeType = 'text/plain',
+  }) => _callResult<String>(
+    'exportTextFile',
+    args: {'fileName': fileName, 'mimeType': mimeType, 'text': text},
+    nullMeansCancellation: true,
+    timeout: null,
+  );
 
-  static Future<String?> exportTextFile(
-          {required String fileName,
-          required String text,
-          String mimeType = 'text/plain'}) async =>
-      (await exportTextFileResult(
-              fileName: fileName, text: text, mimeType: mimeType))
-          .value;
+  static Future<String?> exportTextFile({
+    required String fileName,
+    required String text,
+    String mimeType = 'text/plain',
+  }) async => (await exportTextFileResult(
+    fileName: fileName,
+    text: text,
+    mimeType: mimeType,
+  )).value;
 
-  static Future<NativeBridgeResult<Object>> shareTextResult(
-      {required String title, required String text}) async {
+  static Future<NativeBridgeResult<Object>> shareTextResult({
+    required String title,
+    required String text,
+  }) async {
     return _callResult<Object>(
       'shareText',
       args: {'title': title, 'text': text},
     );
   }
 
-  static Future<void> shareText(
-      {required String title, required String text}) async {
+  static Future<void> shareText({
+    required String title,
+    required String text,
+  }) async {
     await shareTextResult(title: title, text: text);
   }
 
@@ -257,17 +308,25 @@ class NativeBridge {
     required String markdown,
     required List<String> mediaPaths,
     required String fileName,
-  }) {
-    return _callResult<Object>('shareDataArchive',
-        args: {
-          'title': title,
-          'json': json,
-          'csv': csv,
-          'markdown': markdown,
-          'mediaPaths': mediaPaths,
-          'fileName': fileName,
-        },
-        timeout: _backgroundCallTimeout);
+  }) async {
+    final operationId = newId('archive_share');
+    final result = await _callResult<Object>(
+      'shareDataArchive',
+      args: {
+        'operationId': operationId,
+        'title': title,
+        'json': json,
+        'csv': csv,
+        'markdown': markdown,
+        'mediaPaths': mediaPaths,
+        'fileName': fileName,
+      },
+      timeout: _backgroundCallTimeout,
+    );
+    if (result.error?.code == NativeBridgeErrorCode.timeout) {
+      unawaited(cancelNativeOperationResult(operationId));
+    }
+    return result;
   }
 
   static Future<void> shareDataArchive({
@@ -289,55 +348,105 @@ class NativeBridge {
   }
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      importDataArchiveResult() async =>
-          _decodeJsonMapResult(await _callResult<String>('importDataArchive',
-              nullMeansCancellation: true, timeout: _backgroundCallTimeout));
+  importDataArchiveResult() async => _decodeJsonMapResult(
+    await _callResult<String>(
+      'importDataArchive',
+      nullMeansCancellation: true,
+      timeout: null,
+    ),
+  );
 
   static Future<Map<String, dynamic>> importDataArchive() async =>
       (await importDataArchiveResult()).value ?? <String, dynamic>{};
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      commitDataArchiveResult(String stagingId) async =>
-          _decodeJsonMapResult(await _callResult<String>('commitDataArchive',
-              args: {'stagingId': stagingId}, timeout: _backgroundCallTimeout));
+  commitDataArchiveResult(String stagingId) async {
+    final pending = _callResult<String>(
+      'commitDataArchive',
+      args: {'stagingId': stagingId},
+      timeout: null,
+    );
+    final result = await pending.timeout(
+      _backgroundCallTimeout,
+      onTimeout: () {
+        unawaited(_rollbackLateArchiveCommit(pending, stagingId));
+        return const NativeBridgeResult.failure(
+          NativeBridgeError(NativeBridgeErrorCode.timeout),
+        );
+      },
+    );
+    return _decodeJsonMapResult(result);
+  }
+
+  static Future<void> _rollbackLateArchiveCommit(
+    Future<NativeBridgeResult<String>> pending,
+    String stagingId,
+  ) async {
+    try {
+      final result = _decodeJsonMapResult(await pending);
+      if (result.isSuccess && result.value?['ok'] == true) {
+        await rollbackDataArchiveResult(stagingId);
+      }
+    } catch (_) {
+      // Native commit failures already clean up their staged files.
+    }
+  }
 
   static Future<Map<String, dynamic>> commitDataArchive(
-          String stagingId) async =>
+    String stagingId,
+  ) async =>
       (await commitDataArchiveResult(stagingId)).value ?? <String, dynamic>{};
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      discardDataArchiveResult(String stagingId) async =>
-          _decodeJsonMapResult(await _callResult<String>('discardDataArchive',
-              args: {'stagingId': stagingId}, timeout: _backgroundCallTimeout));
+  discardDataArchiveResult(String stagingId) async => _decodeJsonMapResult(
+    await _callResult<String>(
+      'discardDataArchive',
+      args: {'stagingId': stagingId},
+      timeout: _backgroundCallTimeout,
+    ),
+  );
 
   static Future<Map<String, dynamic>> discardDataArchive(
-          String stagingId) async =>
+    String stagingId,
+  ) async =>
       (await discardDataArchiveResult(stagingId)).value ?? <String, dynamic>{};
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      rollbackDataArchiveResult(String stagingId) async =>
-          _decodeJsonMapResult(await _callResult<String>('rollbackDataArchive',
-              args: {'stagingId': stagingId}, timeout: _backgroundCallTimeout));
+  rollbackDataArchiveResult(String stagingId) async => _decodeJsonMapResult(
+    await _callResult<String>(
+      'rollbackDataArchive',
+      args: {'stagingId': stagingId},
+      timeout: _backgroundCallTimeout,
+    ),
+  );
 
   static Future<Map<String, dynamic>> rollbackDataArchive(
-          String stagingId) async =>
+    String stagingId,
+  ) async =>
       (await rollbackDataArchiveResult(stagingId)).value ?? <String, dynamic>{};
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      finalizeDataArchiveResult(String stagingId) async =>
-          _decodeJsonMapResult(await _callResult<String>('finalizeDataArchive',
-              args: {'stagingId': stagingId}, timeout: _backgroundCallTimeout));
+  finalizeDataArchiveResult(String stagingId) async => _decodeJsonMapResult(
+    await _callResult<String>(
+      'finalizeDataArchive',
+      args: {'stagingId': stagingId},
+      timeout: _backgroundCallTimeout,
+    ),
+  );
 
   static Future<Map<String, dynamic>> finalizeDataArchive(
-          String stagingId) async =>
+    String stagingId,
+  ) async =>
       (await finalizeDataArchiveResult(stagingId)).value ?? <String, dynamic>{};
 
   static Future<NativeBridgeResult<String>> readPrivateTextFileResult(
-          String path) =>
-      _callResult<String>('readPrivateTextFile',
-          args: {'path': path},
-          nullMeansCancellation: true,
-          timeout: _backgroundCallTimeout);
+    String path,
+  ) => _callResult<String>(
+    'readPrivateTextFile',
+    args: {'path': path},
+    nullMeansCancellation: true,
+    timeout: _backgroundCallTimeout,
+  );
 
   static Future<String?> readPrivateTextFile(String path) async =>
       (await readPrivateTextFileResult(path)).value;
@@ -346,20 +455,21 @@ class NativeBridge {
     required String title,
     required String text,
     int delayMillis = 60000,
-  }) =>
-      _callResult<bool>('scheduleNotification', args: {
-        'title': title,
-        'text': text,
-        'delayMillis': delayMillis,
-      });
+  }) => _callResult<bool>(
+    'scheduleNotification',
+    args: {'title': title, 'text': text, 'delayMillis': delayMillis},
+  );
 
-  static Future<bool> scheduleNotification(
-          {required String title,
-          required String text,
-          int delayMillis = 60000}) async =>
+  static Future<bool> scheduleNotification({
+    required String title,
+    required String text,
+    int delayMillis = 60000,
+  }) async =>
       (await scheduleNotificationResult(
-              title: title, text: text, delayMillis: delayMillis))
-          .value ??
+        title: title,
+        text: text,
+        delayMillis: delayMillis,
+      )).value ??
       false;
 
   static Future<NativeBridgeResult<bool>> cancelNotificationsResult() =>
@@ -369,12 +479,21 @@ class NativeBridge {
       (await cancelNotificationsResult()).value ?? false;
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      syncRemindersResult() async =>
-          _decodeMapResult(await _callResult<Object>('syncReminders'));
+  syncRemindersResult() async =>
+      _decodeMapResult(await _callResult<Object>('syncReminders'));
 
   static Future<NativeBridgeResult<Map<String, dynamic>>>
-      getReminderStatusResult() async =>
-          _decodeMapResult(await _callResult<Object>('getReminderStatus'));
+  finishReminderResetResult(String resetId, {required bool committed}) async =>
+      _decodeMapResult(
+        await _callResult<Object>(
+          'finishReminderReset',
+          args: {'resetId': resetId, 'committed': committed},
+        ),
+      );
+
+  static Future<NativeBridgeResult<Map<String, dynamic>>>
+  getReminderStatusResult() async =>
+      _decodeMapResult(await _callResult<Object>('getReminderStatus'));
 
   static Future<NativeBridgeResult<bool>> createShortcutsResult() =>
       _callResult<bool>('createShortcuts');
@@ -460,29 +579,35 @@ class NativeBridge {
   static void listenIncomingIntents(
     ValueChanged<String> onInfo, {
     ValueChanged<NativeOperationProgress>? onProgress,
+    VoidCallback? onCloudBackupStatusChanged,
   }) {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'incomingShareChanged') {
         onInfo(call.arguments?.toString() ?? '');
-      } else if (call.method == 'nativeOperationProgress' &&
-          onProgress != null) {
-        onProgress(NativeOperationProgress.fromWire(call.arguments));
+      } else if (call.method == 'nativeOperationProgress') {
+        final event = NativeOperationProgress.fromWire(call.arguments);
+        onProgress?.call(event);
+        _operationProgress.add(event);
+      } else if (call.method == 'cloudBackupStatusChanged') {
+        _cloudBackupStatusChanges.add(null);
+        onCloudBackupStatusChanged?.call();
       }
     });
   }
 
   static Future<NativeBridgeResult<bool>> cancelNativeOperationResult(
-          String operationId) =>
-      _callResult<bool>('cancelNativeOperation', args: {
-        'operationId': operationId,
-      });
+    String operationId,
+  ) => _callResult<bool>(
+    'cancelNativeOperation',
+    args: {'operationId': operationId},
+  );
 
   static Future<bool> cancelNativeOperation(String operationId) async =>
       (await cancelNativeOperationResult(operationId)).value ?? false;
 
   static Future<NativeBridgeResult<bool>>
-      requestNotificationPermissionResult() =>
-          _callResult<bool>('requestNotificationPermission');
+  requestNotificationPermissionResult() =>
+      _callResult<bool>('requestNotificationPermission');
 
   static Future<bool> requestNotificationPermission() async =>
       (await requestNotificationPermissionResult()).value ?? false;
@@ -510,6 +635,8 @@ String nativeBridgeErrorText(NativeBridgeError? error) {
       return tr('native.error.permissionDenied');
     case NativeBridgeErrorCode.insufficientStorage:
       return tr('native.error.insufficientStorage');
+    case NativeBridgeErrorCode.archiveMediaMissing:
+      return tr('native.error.archiveMediaMissing');
     case NativeBridgeErrorCode.invalidFormat:
       return tr('native.error.invalidFormat');
     case NativeBridgeErrorCode.modelUnavailable:
@@ -530,7 +657,9 @@ String nativeBridgeErrorText(NativeBridgeError? error) {
 }
 
 bool showNativeBridgeFailure(
-    BuildContext context, NativeBridgeResult<dynamic> result) {
+  BuildContext context,
+  NativeBridgeResult<dynamic> result,
+) {
   if (!result.isFailure || !context.mounted) return false;
   showNativeSnack(context, nativeBridgeErrorText(result.error));
   return true;
@@ -553,49 +682,72 @@ String buildAssetsCsv(AppStore store) {
       tr('csv.status'),
       tr('csv.dailyCost'),
       tr('csv.tags'),
-      tr('csv.note')
+      tr('csv.note'),
     ],
-    ...store.assets.map((a) => [
-          a.name,
-          store.categoryName(a.categoryId),
-          a.isPriceless ? '∞' : a.price.toStringAsFixed(2),
-          a.isPriceless ? '∞' : a.assetValue.toStringAsFixed(2),
-          dateText(a.purchaseDate),
-          a.status.localizedLabel,
-          a.isPriceless
-              ? tr('common.noDailyCost')
-              : a.dailyCost.toStringAsFixed(2),
-          a.tagIds.map(store.tagName).join('/'),
-          a.note,
-        ]),
+    ...store.assets.map(
+      (a) => [
+        a.name,
+        store.categoryName(a.categoryId),
+        a.isPriceless ? '∞' : a.price.toStringAsFixed(2),
+        a.isPriceless ? '∞' : a.assetValue.toStringAsFixed(2),
+        dateText(a.purchaseDate),
+        a.statusLabel,
+        a.isPriceless
+            ? tr('common.noDailyCost')
+            : a.dailyCost.toStringAsFixed(2),
+        a.tagIds.map(store.tagName).join('/'),
+        a.note,
+      ],
+    ),
   ];
   return rows.map((r) => r.map(cell).join(',')).join('\n');
 }
 
-String markdownInlineText(String value) => value
-    .replaceAll('\\', '\\\\')
-    .replaceAll('|', '\\|')
-    .replaceAll('`', '\\`')
-    .replaceAll('*', '\\*')
-    .replaceAll('_', '\\_')
-    .replaceAll('[', '\\[')
-    .replaceAll(']', '\\]')
-    .replaceAll('\r', ' ')
-    .replaceAll('\n', ' ');
+String markdownInlineText(String value) {
+  Uint16List? output;
+  var used = 0;
+  for (var i = 0; i < value.length; i++) {
+    final code = value.codeUnitAt(i);
+    final escape =
+        code == 92 ||
+        code == 124 ||
+        code == 96 ||
+        code == 42 ||
+        code == 95 ||
+        code == 91 ||
+        code == 93;
+    final lineBreak = code == 13 || code == 10;
+    if (output == null) {
+      if (!escape && !lineBreak) continue;
+      output = Uint16List(value.length * 2);
+      for (var j = 0; j < i; j++) {
+        output[j] = value.codeUnitAt(j);
+      }
+      used = i;
+    }
+    if (escape) output[used++] = 92;
+    output[used++] = lineBreak ? 32 : code;
+  }
+  return output == null ? value : String.fromCharCodes(output, 0, used);
+}
 
 String buildMarkdownReport(AppStore store) {
   final buffer = StringBuffer();
   buffer.writeln('# ${tr('report.title')}');
   buffer.writeln();
   buffer.writeln(
-      '- ${tr('report.generatedAt')}${DateTime.now().toIso8601String()}');
+    '- ${tr('report.generatedAt')}${DateTime.now().toIso8601String()}',
+  );
   buffer.writeln('- ${tr('report.assetCount')}${store.assets.length}');
   buffer.writeln(
-      '- ${tr('report.wishCount')}${store.wishes.where((w) => !w.archived).length}');
+    '- ${tr('report.wishCount')}${store.wishes.where((w) => !w.archived).length}',
+  );
   buffer.writeln(
-      '- ${tr('report.totalValue')}${money(store.getTotalAssetValue(), store.settings)}');
+    '- ${tr('report.totalValue')}${money(store.getTotalAssetValue(), store.settings)}',
+  );
   buffer.writeln(
-      '- ${tr('report.avgDailyCost')}${money(store.getAverageDailyCost(), store.settings)}');
+    '- ${tr('report.avgDailyCost')}${money(store.getAverageDailyCost(), store.settings)}',
+  );
   buffer.writeln();
   buffer.writeln('## ${tr('report.assetList')}');
   buffer.writeln();
@@ -603,11 +755,13 @@ String buildMarkdownReport(AppStore store) {
     buffer.writeln(tr('report.noAssets'));
   } else {
     buffer.writeln(
-        '| ${tr('csv.name')} | ${tr('csv.category')} | ${tr('csv.status')} | ${tr('csv.currentValue')} | ${tr('csv.dailyCost')} |');
+      '| ${tr('csv.name')} | ${tr('csv.category')} | ${tr('csv.status')} | ${tr('csv.currentValue')} | ${tr('csv.dailyCost')} |',
+    );
     buffer.writeln('|---|---|---|---:|---:|');
     for (final a in store.assets) {
       buffer.writeln(
-          '| ${markdownInlineText(a.iconValue)} ${markdownInlineText(a.name)} | ${markdownInlineText(store.categoryName(a.categoryId))} | ${markdownInlineText(a.status.localizedLabel)} | ${a.isPriceless ? '∞' : money(a.assetValue, store.settings)} | ${a.isPriceless ? tr('common.noDailyCost') : money(a.dailyCost, store.settings)} |');
+        '| ${markdownInlineText(a.iconValue)} ${markdownInlineText(a.name)} | ${markdownInlineText(store.categoryName(a.categoryId))} | ${markdownInlineText(a.statusLabel)} | ${a.isPriceless ? '∞' : money(a.assetValue, store.settings)} | ${a.isPriceless ? tr('common.noDailyCost') : money(a.dailyCost, store.settings)} |',
+      );
     }
   }
   buffer.writeln();
@@ -618,7 +772,8 @@ String buildMarkdownReport(AppStore store) {
   } else {
     for (final item in leaks) {
       buffer.writeln(
-          '- **${markdownInlineText(item.asset.name)}**：${markdownInlineText(item.reason)}。${markdownInlineText(item.suggestion)}');
+        '- **${markdownInlineText(item.asset.name)}**：${markdownInlineText(item.reason)}。${markdownInlineText(item.suggestion)}',
+      );
     }
   }
   return buffer.toString();
@@ -630,15 +785,11 @@ String dateStamp() {
   return '${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}';
 }
 
-String dateLabel(DateTime date) {
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${date.year}-${two(date.month)}-${two(date.day)} ${two(date.hour)}:${two(date.minute)}';
-}
-
 void showNativeSnack(BuildContext context, String text) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.clearSnackBars();
-  final bottom = MediaQuery.paddingOf(context).bottom +
+  final bottom =
+      MediaQuery.paddingOf(context).bottom +
       (valoraCompactSnackbars ? 92.0 : 24.0);
   messenger.showSnackBar(
     SnackBar(
@@ -652,6 +803,12 @@ void showNativeSnack(BuildContext context, String text) {
         textColor: const Color(0xFF7CC6F2),
         onPressed: () => messenger.hideCurrentSnackBar(),
       ),
+    ),
+    snackBarAnimationStyle: _valoraAnimationStyle(
+      context,
+      enter: _ValoraMotion.control,
+      exit: _ValoraMotion.press,
+      spatial: true,
     ),
   );
 }
@@ -686,6 +843,7 @@ Future<bool?> showDestructiveActionSheet(
     useSafeArea: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    sheetAnimationStyle: _valoraSheetAnimationStyle(context),
     barrierLabel: tr('common.cancel'),
     builder: (sheetContext) {
       var submitting = false;
@@ -696,71 +854,99 @@ Future<bool?> showDestructiveActionSheet(
           explicitChildNodes: true,
           label: title,
           child: ValoraGlassSheetSurface(
-              radius: 30,
-              child: Container(
-                padding: EdgeInsets.fromLTRB(
-                    18, 12, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
-                decoration: BoxDecoration(
-                  color: valoraUseSceneLiquidGlass(context)
-                      ? Colors.transparent
-                      : Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(30)),
-                  border: Border.all(
-                      color: Theme.of(context).dividerColor.withOpacity(.35)),
+            radius: 30,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                12,
+                18,
+                18 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              decoration: BoxDecoration(
+                color: valoraUseSceneLiquidGlass(context)
+                    ? Colors.transparent
+                    : Theme.of(context).scaffoldBackgroundColor,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(30),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                        child: Container(
-                            width: 42,
-                            height: 4,
-                            decoration: BoxDecoration(
-                                color: kMuted.withOpacity(.45),
-                                borderRadius: BorderRadius.circular(99)))),
-                    const SizedBox(height: 18),
-                    Row(children: [
+                border: Border.all(
+                  color: Theme.of(context).dividerColor.withOpacity(.35),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: kMuted.withOpacity(.45),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
                       Container(
                         width: 42,
                         height: 42,
                         decoration: BoxDecoration(
-                            color: const Color(0xFFFF6B5E).withOpacity(.15),
-                            borderRadius: BorderRadius.circular(15)),
-                        child: const Icon(Icons.warning_amber_rounded,
-                            color: Color(0xFFD84A3A)),
+                          color: const Color(0xFFFF6B5E).withOpacity(.15),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: const Icon(
+                          Icons.warning_amber_rounded,
+                          color: Color(0xFFD84A3A),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                          child: Text(title,
-                              style: const TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.normal))),
-                    ]),
-                    const SizedBox(height: 12),
-                    Text(message, style: const TextStyle(height: 1.45)),
-                    if (impactSummary != null &&
-                        impactSummary.trim().isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      Text(tr('destructive.impact'),
+                        child: Text(
+                          title,
                           style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.normal)),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                            color: const Color(0xFFFF6B5E).withOpacity(.08),
-                            borderRadius: BorderRadius.circular(16)),
-                        child: Text(impactSummary,
-                            style: const TextStyle(color: kMuted, height: 1.4)),
+                            fontSize: 19,
+                            fontWeight: FontWeight.normal,
+                          ),
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 10),
-                    Text(tr('destructive.cancelNoChange'),
-                        style: const TextStyle(color: kMuted, fontSize: 12)),
-                    const SizedBox(height: 16),
-                    Row(children: [
+                  ),
+                  const SizedBox(height: 12),
+                  Text(message, style: const TextStyle(height: 1.45)),
+                  if (impactSummary != null &&
+                      impactSummary.trim().isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      tr('destructive.impact'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF6B5E).withOpacity(.08),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        impactSummary,
+                        style: const TextStyle(color: kMuted, height: 1.4),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Text(
+                    tr('destructive.cancelNoChange'),
+                    style: const TextStyle(color: kMuted, fontSize: 12),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
                       Expanded(
                         child: OutlinedButton(
                           onPressed: submitting
@@ -773,7 +959,8 @@ Future<bool?> showDestructiveActionSheet(
                       Expanded(
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFFD84A3A)),
+                            backgroundColor: const Color(0xFFD84A3A),
+                          ),
                           onPressed: submitting
                               ? null
                               : () {
@@ -783,10 +970,12 @@ Future<bool?> showDestructiveActionSheet(
                           child: Text(actionLabel),
                         ),
                       ),
-                    ]),
-                  ],
-                ),
-              )),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       );
     },
@@ -796,8 +985,13 @@ Future<bool?> showDestructiveActionSheet(
 void showUndoSnack(BuildContext context, String text) {
   final messenger = ScaffoldMessenger.of(context);
   final store = context.store;
+  if (!store.canUndo) {
+    showNativeSnack(context, text);
+    return;
+  }
   messenger.clearSnackBars();
-  final bottom = MediaQuery.paddingOf(context).bottom +
+  final bottom =
+      MediaQuery.paddingOf(context).bottom +
       (valoraCompactSnackbars ? 92.0 : 24.0);
   messenger.showSnackBar(
     SnackBar(
@@ -822,6 +1016,12 @@ void showUndoSnack(BuildContext context, String text) {
         },
       ),
     ),
+    snackBarAnimationStyle: _valoraAnimationStyle(
+      context,
+      enter: _ValoraMotion.control,
+      exit: _ValoraMotion.press,
+      spatial: true,
+    ),
   );
 }
 
@@ -843,14 +1043,6 @@ String appendLine(String current, String line) {
   return '${current.trim()}\n$trimmed';
 }
 
-String appendTagText(String current, String tag) {
-  final trimmed = tag.trim();
-  if (trimmed.isEmpty) return current;
-  final parts = splitTags(current);
-  if (parts.contains(trimmed)) return current;
-  return parts.isEmpty ? trimmed : '${parts.join('、')}、$trimmed';
-}
-
 String filePathFromUriText(String uri) {
   if (uri.startsWith('file://')) {
     try {
@@ -860,13 +1052,44 @@ String filePathFromUriText(String uri) {
   return uri;
 }
 
+Future<bool> _importBarcode(
+  BuildContext context, {
+  required TextEditingController name,
+  required TextEditingController note,
+  required Set<String> tags,
+}) async {
+  mediumHaptic();
+  final result = await NativeBridge.scanBarcodeFromImageResult();
+  if (!context.mounted ||
+      result.isCancelled ||
+      showNativeBridgeFailure(context, result)) {
+    return false;
+  }
+  final data = nativeJsonMap(result.value);
+  final displayValue = data['displayValue']?.toString().trim() ?? '';
+  final value = displayValue.isEmpty
+      ? data['rawValue']?.toString().trim() ?? ''
+      : displayValue;
+  if (data['found'] != true || value.isEmpty) {
+    showNativeSnack(context, tr('compose.barcodeNotFound'));
+    return false;
+  }
+  if (name.text.trim().isEmpty) name.text = value.take(32);
+  if (!tags.contains(tr('compose.tagScan'))) tags.add(tr('editor.tagScanned'));
+  final line = tlf('compose.barcodeNote', {'value': value});
+  final lines = const LineSplitter().convert(note.text);
+  if (!lines.contains(line)) note.text = appendLine(note.text, line);
+  showNativeSnack(context, tr('compose.barcodeWritten'));
+  return true;
+}
+
 Future<bool> _importReceipt(
   BuildContext context, {
   required TextEditingController name,
   required TextEditingController price,
   required TextEditingController date,
   required TextEditingController note,
-  required TextEditingController tags,
+  required Set<String> tags,
   required bool suggestToday,
 }) async {
   mediumHaptic();
@@ -888,56 +1111,68 @@ Future<bool> _importReceipt(
     name: tr('editor.assetName'),
     price: tr('editor.buyPrice'),
     date: tr('editor.purchaseDate'),
-    note: tr('editor.ocrLabel')
+    note: tr('editor.ocrLabel'),
   };
   final selected = values.keys
-      .where((field) =>
-          field == note ||
-          field.text.trim().isEmpty ||
-          (field == date &&
-              suggestToday &&
-              field.text == dateText(DateTime.now())))
+      .where(
+        (field) =>
+            field == note ||
+            field.text.trim().isEmpty ||
+            (field == date &&
+                suggestToday &&
+                field.text == dateText(DateTime.now())),
+      )
       .toSet();
   final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setLocal) => AlertDialog(
-                title: Text(tr('compose.receiptOcr')),
-                scrollable: true,
-                content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final entry in values.entries)
-                    CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(labels[entry.key]!),
-                        subtitle: Text(
-                            entry.key == note ||
-                                    entry.key.text.isEmpty ||
-                                    entry.key.text == entry.value
-                                ? entry.value
-                                : '${entry.key.text} → ${entry.value}',
-                            maxLines: entry.key == note ? 4 : null,
-                            overflow: TextOverflow.ellipsis),
-                        value: selected.contains(entry.key),
-                        onChanged: (checked) => setLocal(() {
-                              if (checked == true) {
-                                selected.add(entry.key);
-                              } else {
-                                selected.remove(entry.key);
-                              }
-                            })),
-                ]),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      child: Text(tr('common.cancel'))),
-                  FilledButton(
-                      onPressed: selected.isEmpty
-                          ? null
-                          : () => Navigator.pop(dialogContext, true),
-                      child: Text(tr('common.confirm'))),
-                ],
-              )));
+    context: context,
+    animationStyle: _valoraDialogAnimationStyle(context),
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setLocal) => AlertDialog(
+        title: Text(tr('compose.receiptOcr')),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final entry in values.entries)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(labels[entry.key]!),
+                subtitle: Text(
+                  entry.key == note ||
+                          entry.key.text.isEmpty ||
+                          entry.key.text == entry.value
+                      ? entry.value
+                      : '${entry.key.text} → ${entry.value}',
+                  maxLines: entry.key == note ? 4 : null,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                value: selected.contains(entry.key),
+                onChanged: (checked) => setLocal(() {
+                  if (checked == true) {
+                    selected.add(entry.key);
+                  } else {
+                    selected.remove(entry.key);
+                  }
+                }),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: selected.isEmpty
+                ? null
+                : () => Navigator.pop(dialogContext, true),
+            child: Text(tr('common.confirm')),
+          ),
+        ],
+      ),
+    ),
+  );
   if (!context.mounted || confirmed != true) return false;
   for (final field in selected) {
     final value = values[field]!;
@@ -945,108 +1180,74 @@ Future<bool> _importReceipt(
         ? appendLine(field.text, '${tr('editor.ocrLabel')}\n$value')
         : value;
   }
-  tags.text = appendTagText(tags.text, tr('editor.tagReceiptOcr'));
+  tags.add(tr('editor.tagReceiptOcr'));
   return true;
 }
 
-void cleanupUnusedStickerCandidates(
-    Map<String, dynamic> payload, String selectedUri,
-    {required bool keepCandidates}) {
-  if (keepCandidates) return;
-  final rawCandidates = payload['candidates'];
-  if (rawCandidates is! List) return;
-  for (final item in rawCandidates) {
-    final map = item is Map<String, dynamic>
-        ? item
-        : (item is Map
-            ? item.map((key, value) => MapEntry(key.toString(), value))
-            : null);
-    if (map == null) continue;
-    final uri = (map['uri'] ?? '').toString().trim();
-    if (uri.isEmpty || uri == selectedUri) continue;
-    try {
-      final file = File(filePathFromUriText(uri));
-      if (file.existsSync()) file.deleteSync();
-    } catch (_) {}
-  }
-}
-
-void deleteGeneratedStickerFile(String uri) {
-  try {
-    if (!isValoraStickerImage(uri)) return;
-    final file = File(filePathFromUriText(uri));
-    if (file.existsSync()) file.deleteSync();
-  } catch (_) {}
-}
-
 class _StickerBrushStroke {
+  // Store the transform at the start of the stroke so later moves and zooms
+  // keep the correction on the same source pixels.
+  final bool contain;
+  final double scale, dx, dy;
   final String mode;
   final List<Offset> points;
   final double radiusFactor;
-  const _StickerBrushStroke(
-      {required this.mode, required this.points, required this.radiusFactor});
+  const _StickerBrushStroke({
+    required this.mode,
+    required this.points,
+    required this.radiusFactor,
+    required this.contain,
+    required this.scale,
+    required this.dx,
+    required this.dy,
+  });
 }
 
 class _StickerStrokePainter extends CustomPainter {
-  final List<_StickerBrushStroke> strokes;
   final _StickerBrushStroke? activeStroke;
-  final int _strokesSignature;
-  final int _activeStrokeSignature;
-
-  _StickerStrokePainter({required this.strokes, this.activeStroke})
-      : _strokesSignature =
-            Object.hashAll(strokes.map(_stickerStrokeSignature)),
-        _activeStrokeSignature = _stickerStrokeSignature(activeStroke);
+  const _StickerStrokePainter(this.activeStroke);
 
   @override
   void paint(Canvas canvas, Size size) {
-    void drawStroke(_StickerBrushStroke stroke, bool faded) {
-      if (stroke.points.isEmpty) return;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth =
-            math.max(1.0, stroke.radiusFactor * size.shortestSide * 2)
-        ..color = (stroke.mode == 'restore'
-                ? const Color(0xFF44C27A)
-                : const Color(0xFFFF6B6B))
-            .withOpacity(faded ? .35 : .72);
-      final path = Path();
-      final first = Offset(stroke.points.first.dx * size.width,
-          stroke.points.first.dy * size.height);
-      path.moveTo(first.dx, first.dy);
-      for (final point in stroke.points.skip(1)) {
-        path.lineTo(point.dx * size.width, point.dy * size.height);
-      }
-      if (stroke.points.length == 1) {
-        canvas.drawCircle(
-            first, paint.strokeWidth / 2, Paint()..color = paint.color);
-      } else {
-        canvas.drawPath(path, paint);
-      }
+    final stroke = activeStroke;
+    if (stroke == null || stroke.points.isEmpty) return;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = math.max(1.0, stroke.radiusFactor * size.shortestSide * 2)
+      ..color =
+          (stroke.mode == 'restore'
+                  ? const Color(0xFF44C27A)
+                  : const Color(0xFFFF6B6B))
+              .withOpacity(.72);
+    final path = Path();
+    final first = Offset(
+      stroke.points.first.dx * size.width,
+      stroke.points.first.dy * size.height,
+    );
+    path.moveTo(first.dx, first.dy);
+    for (final point in stroke.points.skip(1)) {
+      path.lineTo(point.dx * size.width, point.dy * size.height);
     }
-
-    for (final stroke in strokes) {
-      drawStroke(stroke, true);
+    if (stroke.points.length == 1) {
+      canvas.drawCircle(
+        first,
+        paint.strokeWidth / 2,
+        Paint()..color = paint.color,
+      );
+    } else {
+      canvas.drawPath(path, paint);
     }
-    if (activeStroke != null) drawStroke(activeStroke!, false);
   }
 
   @override
   bool shouldRepaint(covariant _StickerStrokePainter oldDelegate) =>
-      oldDelegate._strokesSignature != _strokesSignature ||
-      oldDelegate._activeStrokeSignature != _activeStrokeSignature;
+      oldDelegate.activeStroke != activeStroke;
 }
 
-int _stickerStrokeSignature(_StickerBrushStroke? stroke) {
-  if (stroke == null) return 0;
-  return Object.hash(
-      stroke.mode, stroke.radiusFactor, Object.hashAll(stroke.points));
-}
-
-Future<dynamic> _imageFromRgba(Uint8List pixels, int width, int height) {
-  final completer = Completer();
+Future<ui.Image> _imageFromRgba(Uint8List pixels, int width, int height) {
+  final completer = Completer<ui.Image>();
   decodeImageFromPixels(
     pixels,
     width,
@@ -1076,7 +1277,11 @@ Color _sampleCornerCleanupColor(Uint8List rgba, int width, int height) {
   }
   if (count == 0) return Colors.white;
   return Color.fromARGB(
-      255, (r / count).round(), (g / count).round(), (b / count).round());
+    255,
+    (r / count).round(),
+    (g / count).round(),
+    (b / count).round(),
+  );
 }
 
 void _applyStickerPixelCleanup(
@@ -1095,12 +1300,16 @@ void _applyStickerPixelCleanup(
   }
 
   bool nearTransparent(int x, int y) {
-    for (int yy = math.max(0, y - 1).toInt();
-        yy <= math.min(height - 1, y + 1).toInt();
-        yy++) {
-      for (int xx = math.max(0, x - 1).toInt();
-          xx <= math.min(width - 1, x + 1).toInt();
-          xx++) {
+    for (
+      int yy = math.max(0, y - 1).toInt();
+      yy <= math.min(height - 1, y + 1).toInt();
+      yy++
+    ) {
+      for (
+        int xx = math.max(0, x - 1).toInt();
+        xx <= math.min(width - 1, x + 1).toInt();
+        xx++
+      ) {
         if (alpha[yy * width + xx] < 22) return true;
       }
     }
@@ -1111,10 +1320,10 @@ void _applyStickerPixelCleanup(
   final baseCutoff = mode == 'aggressive'
       ? 46
       : mode == 'subject'
-          ? 22
-          : mode == 'edge'
-              ? 28
-              : 34;
+      ? 22
+      : mode == 'edge'
+      ? 28
+      : 34;
   final cutoff = (baseCutoff - edgeTune * 24).clamp(4, 96).round();
   Color? targetColor;
   switch (cleanupMode) {
@@ -1131,33 +1340,33 @@ void _applyStickerPixelCleanup(
   final tolFactor = mode == 'aggressive'
       ? 1.25
       : mode == 'subject'
-          ? 0.85
-          : mode == 'edge'
-              ? 1.0
-              : 1.0;
-  final tol = (colorTolerance * tolFactor).clamp(0, 130).toDouble();
+      ? 0.85
+      : mode == 'edge'
+      ? 1.0
+      : 1.0;
+  final tol = (colorTolerance * 130 * tolFactor).clamp(0, 130).toDouble();
   final tolSq = tol * tol;
   final edgeNegativeStrength = mode == 'aggressive'
       ? 0.90
       : mode == 'subject'
-          ? 0.38
-          : mode == 'edge'
-              ? 0.60
-              : 0.72;
+      ? 0.38
+      : mode == 'edge'
+      ? 0.60
+      : 0.72;
   final edgePositiveStrength = mode == 'subject'
       ? 0.85
       : mode == 'edge'
-          ? 0.70
-          : mode == 'aggressive'
-              ? 0.48
-              : 0.55;
+      ? 0.70
+      : mode == 'aggressive'
+      ? 0.48
+      : 0.55;
   final alphaZeroThreshold = mode == 'subject'
       ? 40
       : mode == 'edge'
-          ? 58
-          : mode == 'aggressive'
-              ? 76
-              : 68;
+      ? 58
+      : mode == 'aggressive'
+      ? 76
+      : 68;
 
   for (int y = 0; y < height; y++) {
     for (int x = 0; x < width; x++) {
@@ -1206,10 +1415,10 @@ void _applyStickerPixelCleanup(
           final distanceFactor = distSq <= 1 ? 0.0 : math.sqrt(distSq) / tol;
           final boundaryBoost = boundary
               ? (mode == 'aggressive'
-                  ? 0.88
-                  : mode == 'subject'
-                      ? 0.52
-                      : 0.72)
+                    ? 0.88
+                    : mode == 'subject'
+                    ? 0.52
+                    : 0.72)
               : (mode == 'subject' ? 0.26 : 0.38);
           final newAlpha = (rgba[i + 3] * (distanceFactor * boundaryBoost))
               .round()
@@ -1235,13 +1444,8 @@ void _applyLightStickerEdgeEnhancement(
   required double edgeTune,
 }) {
   if (rgba.isEmpty || width <= 2 || height <= 2) return;
-  final length = width * height;
-  final alpha = Uint8List(length);
-  for (int p = 0, i = 3; p < length && i < rgba.length; p++, i += 4) {
-    alpha[p] = rgba[i];
-  }
-  final nextAlpha = Uint8List.fromList(alpha);
   final nextRgb = Uint8List.fromList(rgba);
+  final rowStride = width * 4;
   final isEdgeMode = recognitionMode == 'edge';
   final smoothMix = (isEdgeMode ? .34 : .22) + edgeTune.clamp(0.0, 1.0) * .10;
 
@@ -1249,7 +1453,34 @@ void _applyLightStickerEdgeEnhancement(
     for (int x = 1; x < width - 1; x++) {
       final p = y * width + x;
       final i = p * 4;
-      final a = alpha[p];
+      final a = rgba[i + 3];
+      final above = i - rowStride + 3;
+      final middle = i + 3;
+      final below = i + rowStride + 3;
+      // No transparent neighbor means none of the edge rules can fire.
+      if (a >= 22 &&
+          rgba[above - 4] >= 22 &&
+          rgba[above] >= 22 &&
+          rgba[above + 4] >= 22 &&
+          rgba[middle - 4] >= 22 &&
+          rgba[middle + 4] >= 22 &&
+          rgba[below - 4] >= 22 &&
+          rgba[below] >= 22 &&
+          rgba[below + 4] >= 22) {
+        continue;
+      }
+      // Fully clear pixels without a solid neighbor stay unchanged.
+      if (a == 0 &&
+          rgba[above - 4] < 22 &&
+          rgba[above] < 22 &&
+          rgba[above + 4] < 22 &&
+          rgba[middle - 4] < 22 &&
+          rgba[middle + 4] < 22 &&
+          rgba[below - 4] < 22 &&
+          rgba[below] < 22 &&
+          rgba[below + 4] < 22) {
+        continue;
+      }
       var solid = 0;
       var transparent = 0;
       var alphaSum = 0;
@@ -1261,7 +1492,7 @@ void _applyLightStickerEdgeEnhancement(
         for (int xx = -1; xx <= 1; xx++) {
           final np = (y + yy) * width + (x + xx);
           final ni = np * 4;
-          final na = alpha[np];
+          final na = rgba[ni + 3];
           alphaSum += na;
           if (na > 156) {
             solid++;
@@ -1277,7 +1508,6 @@ void _applyLightStickerEdgeEnhancement(
 
       // Remove isolated mask noise around the cutout edge.
       if (a > 0 && solid <= 1 && transparent >= 6) {
-        nextAlpha[p] = 0;
         nextRgb[i] = 0;
         nextRgb[i + 1] = 0;
         nextRgb[i + 2] = 0;
@@ -1288,11 +1518,11 @@ void _applyLightStickerEdgeEnhancement(
       // Close tiny pin-holes generated by automatic segmentation. This is
       // intentionally conservative so manual erase strokes remain respected.
       if (a < 18 && solid >= 8 && rgbCount > 0) {
-        nextAlpha[p] = (alphaSum / 9).round().clamp(96, 255).toInt();
+        final nextA = (alphaSum / 9).round().clamp(96, 255).toInt();
         nextRgb[i] = (rSum / rgbCount).round().clamp(0, 255).toInt();
         nextRgb[i + 1] = (gSum / rgbCount).round().clamp(0, 255).toInt();
         nextRgb[i + 2] = (bSum / rgbCount).round().clamp(0, 255).toInt();
-        nextRgb[i + 3] = nextAlpha[p];
+        nextRgb[i + 3] = nextA;
         continue;
       }
 
@@ -1305,9 +1535,9 @@ void _applyLightStickerEdgeEnhancement(
             .round()
             .clamp(0, 255)
             .toInt();
-        nextAlpha[p] = mixed < 16 ? 0 : mixed;
-        nextRgb[i + 3] = nextAlpha[p];
-        if (nextAlpha[p] == 0) {
+        final nextA = mixed < 16 ? 0 : mixed;
+        nextRgb[i + 3] = nextA;
+        if (nextA == 0) {
           nextRgb[i] = 0;
           nextRgb[i + 1] = 0;
           nextRgb[i + 2] = 0;
@@ -1317,34 +1547,26 @@ void _applyLightStickerEdgeEnhancement(
   }
 
   rgba.setAll(0, nextRgb);
-  for (int p = 0, i = 3; p < length && i < rgba.length; p++, i += 4) {
-    rgba[i] = nextAlpha[p];
-  }
 }
 
-void _drawStickerWhiteEdge(Canvas canvas, ui.Image image, Rect dst, double srcW,
-    double srcH, int canvasSize) {
+void _drawStickerWhiteEdge(
+  Canvas canvas,
+  ui.Image image,
+  Rect dst,
+  double srcW,
+  double srcH,
+  int canvasSize,
+  double outlineWidth,
+) {
+  if (outlineWidth <= 0) return;
   final outlinePaint = Paint()
     ..isAntiAlias = true
     ..filterQuality = FilterQuality.high
     ..colorFilter = const ColorFilter.mode(Colors.white, BlendMode.srcIn);
-  final radius = math.max(7.0, canvasSize * .020);
-  final offsets = <Offset>[
-    Offset(radius, 0),
-    Offset(-radius, 0),
-    Offset(0, radius),
-    Offset(0, -radius),
-    Offset(radius * .72, radius * .72),
-    Offset(-radius * .72, radius * .72),
-    Offset(radius * .72, -radius * .72),
-    Offset(-radius * .72, -radius * .72),
-    Offset(radius * .38, radius),
-    Offset(-radius * .38, radius),
-    Offset(radius * .38, -radius),
-    Offset(-radius * .38, -radius),
-  ];
+  final radius = canvasSize * outlineWidth;
   final src = Rect.fromLTWH(0, 0, srcW, srcH);
-  for (final o in offsets) {
+  for (int step = 0; step < 16; step++) {
+    final o = Offset.fromDirection(step * math.pi / 8, radius);
     canvas.drawImageRect(image, src, dst.shift(o), outlinePaint);
   }
 }
@@ -1356,9 +1578,6 @@ void _applyBrushStrokesToSourceRgba(
   int height,
   List<_StickerBrushStroke> strokes, {
   required int canvasSize,
-  required double left,
-  required double top,
-  required double drawScale,
 }) {
   void applyPoint(int cx, int cy, int radius, String mode) {
     final r2 = radius * radius;
@@ -1389,6 +1608,14 @@ void _applyBrushStrokesToSourceRgba(
 
   for (final stroke in strokes) {
     if (stroke.points.isEmpty) continue;
+    final drawScale =
+        stroke.scale *
+        canvasSize /
+        (stroke.contain ? math.max(width, height) : math.min(width, height));
+    final left =
+        (canvasSize - width * drawScale) / 2 + stroke.dx * canvasSize * .42;
+    final top =
+        (canvasSize - height * drawScale) / 2 + stroke.dy * canvasSize * .42;
     for (int i = 0; i < stroke.points.length; i++) {
       final p = stroke.points[i];
       final canvasX = p.dx.clamp(0.0, 1.0) * canvasSize;
@@ -1396,9 +1623,9 @@ void _applyBrushStrokesToSourceRgba(
       final imgX = ((canvasX - left) / drawScale).round();
       final imgY = ((canvasY - top) / drawScale).round();
       final radius = math.max(
-          2,
-          (stroke.radiusFactor * canvasSize / math.max(drawScale, 0.001))
-              .round());
+        2,
+        (stroke.radiusFactor * canvasSize / math.max(drawScale, 0.001)).round(),
+      );
       applyPoint(imgX, imgY, radius, stroke.mode);
       if (i > 0) {
         final prev = stroke.points[i - 1];
@@ -1407,10 +1634,11 @@ void _applyBrushStrokesToSourceRgba(
         final prevImgX = ((prevCanvasX - left) / drawScale).round();
         final prevImgY = ((prevCanvasY - top) / drawScale).round();
         final steps = math.max(
-            (math.max((imgX - prevImgX).abs(), (imgY - prevImgY).abs()) /
-                    math.max(1, radius / 2))
-                .ceil(),
-            1);
+          (math.max((imgX - prevImgX).abs(), (imgY - prevImgY).abs()) /
+                  math.max(1, radius / 2))
+              .ceil(),
+          1,
+        );
         for (int s = 1; s < steps; s++) {
           final t = s / steps;
           final ix = (prevImgX + (imgX - prevImgX) * t).round();
@@ -1420,6 +1648,63 @@ void _applyBrushStrokesToSourceRgba(
       }
     }
   }
+}
+
+typedef _StickerPixels = ({
+  Uint8List rgba,
+  int width,
+  int height,
+  int canvasSize,
+  Rect visibleSource,
+  double edgeTune,
+  String cleanupMode,
+  double colorTolerance,
+  String recognitionMode,
+  List<_StickerBrushStroke> strokes,
+});
+
+Uint8List _processStickerPixels(_StickerPixels job) {
+  final pixels = job.rgba;
+  _applyStickerPixelCleanup(
+    pixels,
+    job.width,
+    job.height,
+    edgeTune: job.edgeTune,
+    cleanupMode: job.cleanupMode,
+    colorTolerance: job.colorTolerance,
+    recognitionMode: job.recognitionMode,
+  );
+  if (job.strokes.isNotEmpty) {
+    final original =
+        job.strokes.any(
+          (stroke) => stroke.mode != 'erase' && stroke.points.isNotEmpty,
+        )
+        ? Uint8List.fromList(pixels)
+        : pixels;
+    _applyBrushStrokesToSourceRgba(
+      pixels,
+      original,
+      job.width,
+      job.height,
+      job.strokes,
+      canvasSize: job.canvasSize,
+    );
+  }
+  _applyLightStickerEdgeEnhancement(
+    pixels,
+    job.width,
+    job.height,
+    recognitionMode: job.recognitionMode,
+    edgeTune: job.edgeTune,
+  );
+  // Don't replace a valid cover with an empty mask or an off-canvas subject.
+  final visible = job.visibleSource;
+  for (var y = visible.top.floor(); y < visible.bottom; y++) {
+    for (var x = visible.left.floor(); x < visible.right; x++) {
+      if (pixels[(y * job.width + x) * 4 + 3] > 0) return pixels;
+    }
+  }
+  throw StateError('Sticker has no visible pixels');
 }
 
 Future<Uint8List> renderAdjustedStickerPngBytes(
@@ -1433,83 +1718,80 @@ Future<Uint8List> renderAdjustedStickerPngBytes(
   required double colorTolerance,
   required String recognitionMode,
   List<_StickerBrushStroke> brushStrokes = const [],
+  double outlineWidth = .02,
   int canvasSize = 1024,
 }) async {
-  final sourcePath = filePathFromUriText(sourceUri);
-  final bytes = await File(sourcePath).readAsBytes();
-  final codec = await instantiateImageCodec(bytes);
-  final frame = await codec.getNextFrame();
-  final image = frame.image;
-  final raw = await image.toByteData(format: ImageByteFormat.rawRgba);
-  final rgba = raw?.buffer.asUint8List() ?? Uint8List(0);
-  if (rgba.isNotEmpty) {
-    _applyStickerPixelCleanup(
-      rgba,
-      image.width,
-      image.height,
+  final image = await _decodeCoverImage(
+    sourceUri,
+    canvasSize <= 384 ? 768 : 1536,
+  );
+  var processedImage = image;
+  try {
+    final raw = await image.toByteData(format: ImageByteFormat.rawRgba);
+    if (raw == null) throw StateError('Could not read sticker pixels');
+    final canvasSizeDouble = canvasSize.toDouble();
+    final srcW = image.width.toDouble();
+    final srcH = image.height.toDouble();
+    final baseScale = contain
+        ? math.min(canvasSizeDouble / srcW, canvasSizeDouble / srcH)
+        : math.max(canvasSizeDouble / srcW, canvasSizeDouble / srcH);
+    final drawScale = baseScale * scale;
+    final drawW = srcW * drawScale;
+    final drawH = srcH * drawScale;
+    final left =
+        (canvasSizeDouble - drawW) / 2 +
+        offsetXFactor * canvasSizeDouble * 0.42;
+    final top =
+        (canvasSizeDouble - drawH) / 2 +
+        offsetYFactor * canvasSizeDouble * 0.42;
+    final job = (
+      rgba: raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes),
+      width: image.width,
+      height: image.height,
+      canvasSize: canvasSize,
+      visibleSource: Rect.fromLTWH(
+        -left / drawScale,
+        -top / drawScale,
+        canvasSize / drawScale,
+        canvasSize / drawScale,
+      ).intersect(Rect.fromLTWH(0, 0, srcW, srcH)),
       edgeTune: edgeTune,
       cleanupMode: cleanupMode,
       colorTolerance: colorTolerance,
       recognitionMode: recognitionMode,
+      strokes: brushStrokes,
     );
-    _applyLightStickerEdgeEnhancement(
-      rgba,
-      image.width,
-      image.height,
-      recognitionMode: recognitionMode,
-      edgeTune: edgeTune,
+    final pixels = image.width * image.height > 65536
+        ? await compute(_processStickerPixels, job)
+        : _processStickerPixels(job);
+    processedImage = await _imageFromRgba(pixels, image.width, image.height);
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final dst = Rect.fromLTWH(left, top, drawW, drawH);
+    _drawStickerWhiteEdge(
+      canvas,
+      processedImage,
+      dst,
+      srcW,
+      srcH,
+      canvasSize,
+      outlineWidth,
     );
+    canvas.drawImageRect(
+      processedImage,
+      Rect.fromLTWH(0, 0, srcW, srcH),
+      dst,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    return await _encodeCoverPicture(
+      recorder.endRecording(),
+      canvasSize,
+      canvasSize,
+    );
+  } finally {
+    if (!identical(processedImage, image)) processedImage.dispose();
+    image.dispose();
   }
-  final editableSourceRgba = Uint8List.fromList(rgba);
-  final originalSourceRgba = Uint8List.fromList(rgba);
-  final canvasSizeDouble = canvasSize.toDouble();
-  final srcW = image.width.toDouble();
-  final srcH = image.height.toDouble();
-  final baseScale = contain
-      ? math.min(canvasSizeDouble / srcW, canvasSizeDouble / srcH)
-      : math.max(canvasSizeDouble / srcW, canvasSizeDouble / srcH);
-  final drawScale = baseScale * scale;
-  final drawW = srcW * drawScale;
-  final drawH = srcH * drawScale;
-  final left =
-      (canvasSizeDouble - drawW) / 2 + offsetXFactor * canvasSizeDouble * 0.42;
-  final top =
-      (canvasSizeDouble - drawH) / 2 + offsetYFactor * canvasSizeDouble * 0.42;
-  if (editableSourceRgba.isNotEmpty && brushStrokes.isNotEmpty) {
-    _applyBrushStrokesToSourceRgba(
-      editableSourceRgba,
-      originalSourceRgba,
-      image.width,
-      image.height,
-      brushStrokes,
-      canvasSize: canvasSize,
-      left: left,
-      top: top,
-      drawScale: drawScale,
-    );
-  }
-  if (editableSourceRgba.isNotEmpty) {
-    _applyLightStickerEdgeEnhancement(
-      editableSourceRgba,
-      image.width,
-      image.height,
-      recognitionMode: recognitionMode,
-      edgeTune: math.max(edgeTune, .16),
-    );
-  }
-  final processedImage = editableSourceRgba.isEmpty
-      ? image
-      : await _imageFromRgba(editableSourceRgba, image.width, image.height);
-  final recorder = PictureRecorder();
-  final canvas = Canvas(recorder);
-  final dst = Rect.fromLTWH(left, top, drawW, drawH);
-  _drawStickerWhiteEdge(canvas, processedImage, dst, srcW, srcH, canvasSize);
-  canvas.drawImageRect(processedImage, Rect.fromLTWH(0, 0, srcW, srcH), dst,
-      Paint()..filterQuality = FilterQuality.high);
-  final picture = recorder.endRecording();
-  final finalImage = await picture.toImage(canvasSize, canvasSize);
-  final byteData = await finalImage.toByteData(format: ImageByteFormat.png);
-  return byteData?.buffer.asUint8List() ?? Uint8List(0);
 }
 
 Future<String> saveAdjustedStickerImage(
@@ -1523,6 +1805,8 @@ Future<String> saveAdjustedStickerImage(
   required double colorTolerance,
   required String recognitionMode,
   List<_StickerBrushStroke> brushStrokes = const [],
+  String? destinationSource,
+  double outlineWidth = .02,
 }) async {
   final pngBytes = await renderAdjustedStickerPngBytes(
     sourceUri,
@@ -1535,17 +1819,17 @@ Future<String> saveAdjustedStickerImage(
     colorTolerance: colorTolerance,
     recognitionMode: recognitionMode,
     brushStrokes: brushStrokes,
-    canvasSize: 1024,
+    outlineWidth: outlineWidth,
   );
-  final sourcePath = filePathFromUriText(sourceUri);
-  final sourceFile = File(sourcePath);
-  final outFile = File(
-      '${sourceFile.parent.path}/adjusted_sticker_${DateTime.now().millisecondsSinceEpoch}.png');
-  await outFile.writeAsBytes(pngBytes, flush: true);
-  return 'file://${outFile.path}';
+  return _writeIconPng(
+    destinationSource ?? sourceUri,
+    'adjusted_sticker',
+    pngBytes,
+  );
 }
 
 class _StickerAdjustPreview extends StatefulWidget {
+  final double outlineWidth;
   final String uri;
   final bool contain;
   final double scale;
@@ -1564,6 +1848,8 @@ class _StickerAdjustPreview extends StatefulWidget {
   final ValueChanged<Offset>? onStrokeAppend;
   final VoidCallback? onStrokeEnd;
   const _StickerAdjustPreview({
+    super.key,
+    required this.outlineWidth,
     required this.uri,
     required this.contain,
     required this.scale,
@@ -1590,6 +1876,8 @@ class _StickerAdjustPreview extends StatefulWidget {
 class _StickerAdjustPreviewState extends State<_StickerAdjustPreview> {
   Future<Uint8List>? _previewFuture;
   Uint8List? _lastPreviewBytes;
+  int _revision = 0;
+  bool _rendering = false;
 
   @override
   void initState() {
@@ -1600,9 +1888,9 @@ class _StickerAdjustPreviewState extends State<_StickerAdjustPreview> {
   @override
   void didUpdateWidget(covariant _StickerAdjustPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final strokesChanged = oldWidget.strokes.length != widget.strokes.length ||
-        oldWidget.activeStroke != widget.activeStroke;
+    final strokesChanged = !listEquals(oldWidget.strokes, widget.strokes);
     if (oldWidget.uri != widget.uri ||
+        oldWidget.outlineWidth != widget.outlineWidth ||
         oldWidget.contain != widget.contain ||
         oldWidget.scale != widget.scale ||
         oldWidget.offsetXFactor != widget.offsetXFactor ||
@@ -1617,20 +1905,37 @@ class _StickerAdjustPreviewState extends State<_StickerAdjustPreview> {
   }
 
   void _refreshPreview() {
-    final future = _buildPreview();
-    _previewFuture = future;
-    future.then((bytes) {
-      if (!mounted || !identical(_previewFuture, future)) return;
-      setState(() => _lastPreviewBytes = bytes);
-    }).catchError((_) {});
-    setState(() {});
+    _revision++;
+    if (!_rendering) unawaited(_renderPreviews());
+  }
+
+  Future<void> _renderPreviews() async {
+    _rendering = true;
+    try {
+      while (mounted) {
+        final revision = _revision;
+        final future = _buildPreview();
+        setState(() {
+          _previewFuture = future;
+        });
+        try {
+          final bytes = await future;
+          if (mounted && revision == _revision) {
+            setState(() {
+              _lastPreviewBytes = bytes;
+            });
+          }
+        } catch (_) {
+          // FutureBuilder keeps the last successful preview visible.
+        }
+        if (revision == _revision) break;
+      }
+    } finally {
+      _rendering = false;
+    }
   }
 
   Future<Uint8List> _buildPreview() {
-    final allStrokes = [
-      ...widget.strokes,
-      if (widget.activeStroke != null) widget.activeStroke!
-    ];
     return renderAdjustedStickerPngBytes(
       widget.uri,
       contain: widget.contain,
@@ -1641,8 +1946,9 @@ class _StickerAdjustPreviewState extends State<_StickerAdjustPreview> {
       cleanupMode: widget.cleanupMode,
       colorTolerance: widget.colorTolerance,
       recognitionMode: widget.recognitionMode,
-      brushStrokes: allStrokes,
-      canvasSize: 768,
+      brushStrokes: widget.strokes,
+      outlineWidth: widget.outlineWidth,
+      canvasSize: 384,
     );
   }
 
@@ -1652,18 +1958,23 @@ class _StickerAdjustPreviewState extends State<_StickerAdjustPreview> {
       builder: (context, constraints) {
         final size = math.min(constraints.maxWidth, constraints.maxHeight);
         Offset normalize(Offset local) => Offset(
-            (local.dx / math.max(1, size)).clamp(0.0, 1.0),
-            (local.dy / math.max(1, size)).clamp(0.0, 1.0));
+          (local.dx / math.max(1, size)).clamp(0.0, 1.0),
+          (local.dy / math.max(1, size)).clamp(0.0, 1.0),
+        );
         return GestureDetector(
+          onPanCancel: widget.onStrokeEnd,
           onPanStart: (details) {
             if (widget.toolMode != 'move')
               widget.onStrokeStart?.call(normalize(details.localPosition));
           },
           onPanUpdate: (details) {
             if (widget.toolMode == 'move') {
-              widget.onPanMove?.call(Offset(
+              widget.onPanMove?.call(
+                Offset(
                   details.delta.dx / math.max(1, size),
-                  details.delta.dy / math.max(1, size)));
+                  details.delta.dy / math.max(1, size),
+                ),
+              );
             } else {
               widget.onStrokeAppend?.call(normalize(details.localPosition));
             }
@@ -1674,115 +1985,148 @@ class _StickerAdjustPreviewState extends State<_StickerAdjustPreview> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(26),
             child: Container(
-              color: context.isDark
-                  ? Colors.white.withOpacity(.04)
-                  : const Color(0xFFF6F8FB),
-              child: Stack(children: [
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(
+              color: _iconCanvasColor(context),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(
                           color: (context.isDark ? Colors.white : Colors.black)
-                              .withOpacity(.05)),
-                      borderRadius: BorderRadius.circular(26),
+                              .withOpacity(.05),
+                        ),
+                        borderRadius: BorderRadius.circular(26),
+                      ),
                     ),
                   ),
-                ),
-                Positioned.fill(
-                  child: FutureBuilder<Uint8List>(
-                    future: _previewFuture,
-                    initialData: _lastPreviewBytes,
-                    builder: (context, snapshot) {
-                      final bytes = snapshot.data ?? _lastPreviewBytes;
-                      if (bytes == null || bytes.isEmpty) {
-                        return const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2));
-                      }
-                      return Image.memory(bytes,
-                          fit: BoxFit.contain, gaplessPlayback: true);
-                    },
-                  ),
-                ),
-                if (_lastPreviewBytes != null)
-                  Positioned(
-                    right: 12,
-                    bottom: 12,
+                  Positioned.fill(
                     child: FutureBuilder<Uint8List>(
                       future: _previewFuture,
+                      initialData: _lastPreviewBytes,
                       builder: (context, snapshot) {
-                        final loading =
-                            snapshot.connectionState != ConnectionState.done;
-                        return AnimatedOpacity(
-                          opacity: loading ? 1 : 0,
-                          duration: const Duration(milliseconds: 120),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 5),
-                            decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(.38),
-                                borderRadius: BorderRadius.circular(999)),
-                            child:
-                                Row(mainAxisSize: MainAxisSize.min, children: [
-                              const SizedBox(
-                                  width: 12,
-                                  height: 12,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 1.6, color: Colors.white)),
-                              const SizedBox(width: 6),
-                              Text(tr('sticker.updating'),
-                                  style: TextStyle(
-                                      fontSize: 11, color: Colors.white)),
-                            ]),
-                          ),
+                        final bytes = snapshot.data ?? _lastPreviewBytes;
+                        if (snapshot.hasError) {
+                          return Center(
+                            child: Text(tr('iconEditor.invalidPhoto')),
+                          );
+                        }
+                        if (bytes == null || bytes.isEmpty) {
+                          return const Center(
+                            child: _ValoraBusyIndicator(strokeWidth: 2),
+                          );
+                        }
+                        return Image.memory(
+                          bytes,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
                         );
                       },
                     ),
                   ),
-                Positioned.fill(
-                  child: IgnorePointer(
+                  if (_lastPreviewBytes != null)
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: FutureBuilder<Uint8List>(
+                        future: _previewFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState !=
+                              ConnectionState.waiting) {
+                            return const SizedBox.shrink();
+                          }
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(.38),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: _ValoraBusyIndicator(
+                                    strokeWidth: 1.6,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  tr('sticker.updating'),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  Positioned.fill(
+                    child: IgnorePointer(
                       child: RepaintBoundary(
-                          child: CustomPaint(
-                              painter: _StickerStrokePainter(
-                                  strokes: List.unmodifiable(widget.strokes),
-                                  activeStroke: widget.activeStroke)))),
-                ),
-                Positioned(
-                  right: 10,
-                  top: 10,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
+                        child: CustomPaint(
+                          painter: _StickerStrokePainter(widget.activeStroke),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
                         color: Colors.black.withOpacity(.42),
-                        borderRadius: BorderRadius.circular(999)),
-                    child: Text(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
                         widget.contain
                             ? tr('sticker.contain')
                             : tr('sticker.fill'),
-                        style:
-                            const TextStyle(fontSize: 11, color: Colors.white)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
+                  Positioned(
+                    left: 10,
+                    top: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
                         color: Colors.black.withOpacity(.42),
-                        borderRadius: BorderRadius.circular(999)),
-                    child: Text(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
                         widget.toolMode == 'move'
                             ? tr('sticker.livePreview')
                             : widget.toolMode == 'erase'
-                                ? tr('sticker.eraseTrim')
-                                : tr('sticker.restoreTrim'),
-                        style:
-                            const TextStyle(fontSize: 11, color: Colors.white)),
+                            ? tr('sticker.eraseTrim')
+                            : tr('sticker.restoreTrim'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ),
           ),
         );
@@ -1791,823 +2135,85 @@ class _StickerAdjustPreviewState extends State<_StickerAdjustPreview> {
   }
 }
 
-Future<String?> adjustStickerCover(
-    BuildContext context, String sourceUri) async {
-  double scale = 0.92;
-  double offsetXFactor = 0;
-  double offsetYFactor = 0;
-  bool contain = true;
-  double edgeTune = 0.0;
-  String cleanupMode = 'none';
-  double colorTolerance = 28.0;
-  String recognitionMode = 'balanced';
-  String toolMode = 'move';
-  double brushRadiusFactor = 0.024;
-  final strokes = <_StickerBrushStroke>[];
-  _StickerBrushStroke? activeStroke;
-
-  final result = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      return StatefulBuilder(
-        builder: (context, setState) {
-          void startStroke(Offset point) {
-            if (toolMode == 'move') return;
-            activeStroke = _StickerBrushStroke(
-                mode: toolMode == 'restore' ? 'restore' : 'erase',
-                points: [point],
-                radiusFactor: brushRadiusFactor);
-            setState(() {});
-          }
-
-          void appendStroke(Offset point) {
-            if (activeStroke == null) return;
-            activeStroke = _StickerBrushStroke(
-                mode: activeStroke!.mode,
-                radiusFactor: activeStroke!.radiusFactor,
-                points: [...activeStroke!.points, point]);
-            setState(() {});
-          }
-
-          void endStroke() {
-            if (activeStroke == null) return;
-            strokes.add(activeStroke!);
-            activeStroke = null;
-            setState(() {});
-          }
-
-          Widget sectionCard({required Widget child}) => Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.isDark
-                      ? Colors.white.withOpacity(.04)
-                      : const Color(0xFFF7F9FC),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: context.isDark ? Colors.white10 : Colors.black12),
-                ),
-                child: child,
-              );
-
-          return Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: ValoraGlassSheetSurface(
-                  radius: 28,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: valoraUseSceneLiquidGlass(context)
-                          ? Colors.transparent
-                          : (context.isDark
-                              ? const Color(0xFF111316)
-                              : Colors.white),
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black.withOpacity(.16),
-                            blurRadius: 30,
-                            offset: const Offset(0, 16))
-                      ],
-                    ),
-                    child: SafeArea(
-                      child: SizedBox(
-                        height: MediaQuery.sizeOf(context).height * 0.94,
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-                              child: Row(children: [
-                                Expanded(
-                                    child: Text(tr('sticker.repairTitle'),
-                                        style: TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w700))),
-                                TextButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    child: Text(tr('common.cancel'))),
-                              ]),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 16),
-                              child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(tr('sticker.repairDesc'),
-                                      style: TextStyle(
-                                          fontSize: 12, color: kMuted))),
-                            ),
-                            const SizedBox(height: 10),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              child: AspectRatio(
-                                aspectRatio: 1,
-                                child: _StickerAdjustPreview(
-                                  uri: sourceUri,
-                                  contain: contain,
-                                  scale: scale,
-                                  offsetXFactor: offsetXFactor,
-                                  offsetYFactor: offsetYFactor,
-                                  edgeTune: edgeTune,
-                                  cleanupMode: cleanupMode,
-                                  colorTolerance: colorTolerance,
-                                  recognitionMode: recognitionMode,
-                                  strokes: strokes,
-                                  activeStroke: activeStroke,
-                                  toolMode: toolMode,
-                                  brushRadiusFactor: brushRadiusFactor,
-                                  onPanMove: (delta) => setState(() {
-                                    offsetXFactor = (offsetXFactor + delta.dx)
-                                        .clamp(-0.8, 0.8)
-                                        .toDouble();
-                                    offsetYFactor = (offsetYFactor + delta.dy)
-                                        .clamp(-0.8, 0.8)
-                                        .toDouble();
-                                  }),
-                                  onStrokeStart: startStroke,
-                                  onStrokeAppend: appendStroke,
-                                  onStrokeEnd: endStroke,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                physics: const BouncingScrollPhysics(),
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      sectionCard(
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                            Text(tr('sticker.tools'),
-                                                style: TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight:
-                                                        FontWeight.w700)),
-                                            const SizedBox(height: 10),
-                                            SegmentedButton<String>(
-                                              segments: [
-                                                ButtonSegment<String>(
-                                                    value: 'move',
-                                                    icon: Icon(Icons
-                                                        .open_with_rounded),
-                                                    label: Text(
-                                                        tr('sticker.move'))),
-                                                ButtonSegment<String>(
-                                                    value: 'erase',
-                                                    icon: Icon(Icons
-                                                        .auto_fix_off_rounded),
-                                                    label: Text(
-                                                        tr('sticker.eraser'))),
-                                                ButtonSegment<String>(
-                                                    value: 'restore',
-                                                    icon: Icon(
-                                                        Icons.brush_rounded),
-                                                    label: Text(
-                                                        tr('sticker.restore'))),
-                                              ],
-                                              selected: {toolMode},
-                                              onSelectionChanged: (v) =>
-                                                  setState(
-                                                      () => toolMode = v.first),
-                                            ),
-                                            if (toolMode != 'move') ...[
-                                              const SizedBox(height: 12),
-                                              Row(children: [
-                                                const Icon(
-                                                    Icons.circle_outlined,
-                                                    size: 18,
-                                                    color: kMuted),
-                                                const SizedBox(width: 8),
-                                                Text(tr('sticker.brushSize'),
-                                                    style: TextStyle(
-                                                        fontSize: 13,
-                                                        color: kMuted)),
-                                                Expanded(
-                                                    child: ValoraAdaptiveSlider(
-                                                        min: 0.008,
-                                                        max: 0.065,
-                                                        value:
-                                                            brushRadiusFactor,
-                                                        semanticLabel: tr(
-                                                            'sticker.brushSize'),
-                                                        onChanged: (v) =>
-                                                            setState(() =>
-                                                                brushRadiusFactor =
-                                                                    v))),
-                                                SizedBox(
-                                                    width: 46,
-                                                    child: Text(
-                                                        '${(brushRadiusFactor * 1000).round()}',
-                                                        textAlign:
-                                                            TextAlign.right,
-                                                        style: const TextStyle(
-                                                            fontSize: 12,
-                                                            color: kMuted))),
-                                              ]),
-                                              Row(children: [
-                                                OutlinedButton.icon(
-                                                    onPressed: strokes.isEmpty
-                                                        ? null
-                                                        : () => setState(() {
-                                                              if (strokes
-                                                                  .isNotEmpty)
-                                                                strokes
-                                                                    .removeLast();
-                                                            }),
-                                                    icon: const Icon(
-                                                        Icons.undo_rounded),
-                                                    label: Text(tr(
-                                                        'sticker.undoTrim'))),
-                                                const SizedBox(width: 8),
-                                                OutlinedButton.icon(
-                                                    onPressed: strokes.isEmpty
-                                                        ? null
-                                                        : () => setState(() =>
-                                                            strokes.clear()),
-                                                    icon: const Icon(Icons
-                                                        .layers_clear_rounded),
-                                                    label: Text(tr(
-                                                        'sticker.clearTrim'))),
-                                              ]),
-                                            ],
-                                          ])),
-                                      const SizedBox(height: 12),
-                                      sectionCard(
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                            Text(tr('sticker.composition'),
-                                                style: TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight:
-                                                        FontWeight.w700)),
-                                            const SizedBox(height: 10),
-                                            SegmentedButton<bool>(
-                                                segments: [
-                                                  ButtonSegment<bool>(
-                                                      value: true,
-                                                      label: Text(tr(
-                                                          'sticker.contain'))),
-                                                  ButtonSegment<bool>(
-                                                      value: false,
-                                                      label: Text(
-                                                          tr('sticker.fill'))),
-                                                ],
-                                                selected: {
-                                                  contain
-                                                },
-                                                onSelectionChanged: (v) =>
-                                                    setState(() =>
-                                                        contain = v.first)),
-                                            const SizedBox(height: 10),
-                                            Row(children: [
-                                              const Icon(
-                                                  Icons.zoom_out_map_rounded,
-                                                  size: 18,
-                                                  color: kMuted),
-                                              const SizedBox(width: 8),
-                                              Text(tr('sticker.zoom'),
-                                                  style: TextStyle(
-                                                      fontSize: 13,
-                                                      color: kMuted)),
-                                              Expanded(
-                                                  child: ValoraAdaptiveSlider(
-                                                      min: 0.7,
-                                                      max: 1.55,
-                                                      value: scale,
-                                                      semanticLabel:
-                                                          tr('sticker.zoom'),
-                                                      onChanged: (v) =>
-                                                          setState(() =>
-                                                              scale = v))),
-                                              SizedBox(
-                                                  width: 44,
-                                                  child: Text(
-                                                      scale.toStringAsFixed(2),
-                                                      textAlign:
-                                                          TextAlign.right,
-                                                      style: const TextStyle(
-                                                          fontSize: 12,
-                                                          color: kMuted))),
-                                            ]),
-                                            Text(tr('sticker.moveHint'),
-                                                style: TextStyle(
-                                                    fontSize: 11,
-                                                    color: kMuted)),
-                                          ])),
-                                      const SizedBox(height: 12),
-                                      sectionCard(
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                            Text(tr('sticker.edgeOptimization'),
-                                                style: TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight:
-                                                        FontWeight.w700)),
-                                            const SizedBox(height: 10),
-                                            Wrap(
-                                                spacing: 8,
-                                                runSpacing: 8,
-                                                children: [
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.modeBalanced')),
-                                                      selected:
-                                                          recognitionMode ==
-                                                              'balanced',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              recognitionMode =
-                                                                  'balanced')),
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.modeSubject')),
-                                                      selected:
-                                                          recognitionMode ==
-                                                              'subject',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              recognitionMode =
-                                                                  'subject')),
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.modeEdge')),
-                                                      selected:
-                                                          recognitionMode ==
-                                                              'edge',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              recognitionMode =
-                                                                  'edge')),
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.modeAggressive')),
-                                                      selected:
-                                                          recognitionMode ==
-                                                              'aggressive',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              recognitionMode =
-                                                                  'aggressive')),
-                                                ]),
-                                            const SizedBox(height: 8),
-                                            Text(tr('sticker.edgeOptimizationDesc'),
-                                                style: TextStyle(
-                                                    fontSize: 11,
-                                                    color: kMuted)),
-                                            const SizedBox(height: 10),
-                                            Row(children: [
-                                              const Icon(
-                                                  Icons.auto_fix_high_rounded,
-                                                  size: 18,
-                                                  color: kMuted),
-                                              const SizedBox(width: 8),
-                                              Text(tr('sticker.edgePreserve'),
-                                                  style: TextStyle(
-                                                      fontSize: 13,
-                                                      color: kMuted)),
-                                              Expanded(
-                                                  child: ValoraAdaptiveSlider(
-                                                      min: -1.0,
-                                                      max: 1.0,
-                                                      value: edgeTune,
-                                                      semanticLabel: tr(
-                                                          'sticker.edgePreserve'),
-                                                      onChanged: (v) =>
-                                                          setState(() =>
-                                                              edgeTune = v))),
-                                              SizedBox(
-                                                  width: 56,
-                                                  child: Text(
-                                                      edgeTune > 0.05
-                                                          ? tr(
-                                                              'sticker.edgeMore')
-                                                          : edgeTune < -0.05
-                                                              ? tr(
-                                                                  'sticker.edgeCleaner')
-                                                              : tr(
-                                                                  'sticker.edgeDefault'),
-                                                      textAlign:
-                                                          TextAlign.right,
-                                                      style: const TextStyle(
-                                                          fontSize: 12,
-                                                          color: kMuted))),
-                                            ]),
-                                            Text(tr('sticker.edgePreserveHint'),
-                                                style: TextStyle(
-                                                    fontSize: 11,
-                                                    color: kMuted)),
-                                            const SizedBox(height: 12),
-                                            Wrap(
-                                                spacing: 8,
-                                                runSpacing: 8,
-                                                children: [
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.cleanupNone')),
-                                                      selected:
-                                                          cleanupMode == 'none',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              cleanupMode =
-                                                                  'none')),
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.cleanupWhite')),
-                                                      selected: cleanupMode ==
-                                                          'white',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              cleanupMode =
-                                                                  'white')),
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.cleanupBlack')),
-                                                      selected: cleanupMode ==
-                                                          'black',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              cleanupMode =
-                                                                  'black')),
-                                                  ChoiceChip(
-                                                      label: Text(tr(
-                                                          'sticker.cleanupCorner')),
-                                                      selected: cleanupMode ==
-                                                          'corner',
-                                                      onSelected: (_) =>
-                                                          setState(() =>
-                                                              cleanupMode =
-                                                                  'corner')),
-                                                ]),
-                                            if (cleanupMode != 'none') ...[
-                                              const SizedBox(height: 10),
-                                              Row(children: [
-                                                const Icon(
-                                                    Icons.color_lens_outlined,
-                                                    size: 18,
-                                                    color: kMuted),
-                                                const SizedBox(width: 8),
-                                                Text(tr('sticker.colorTolerance'),
-                                                    style: TextStyle(
-                                                        fontSize: 13,
-                                                        color: kMuted)),
-                                                Expanded(
-                                                    child: ValoraAdaptiveSlider(
-                                                        min: 4,
-                                                        max: 90,
-                                                        value: colorTolerance,
-                                                        semanticLabel: tr(
-                                                            'sticker.colorTolerance'),
-                                                        onChanged: (v) =>
-                                                            setState(() =>
-                                                                colorTolerance =
-                                                                    v))),
-                                                SizedBox(
-                                                    width: 44,
-                                                    child: Text(
-                                                        colorTolerance
-                                                            .toStringAsFixed(0),
-                                                        textAlign:
-                                                            TextAlign.right,
-                                                        style: const TextStyle(
-                                                            fontSize: 12,
-                                                            color: kMuted))),
-                                              ]),
-                                              Text(tr('sticker.colorToleranceHint'),
-                                                  style: TextStyle(
-                                                      fontSize: 11,
-                                                      color: kMuted)),
-                                            ],
-                                          ])),
-                                    ]),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                              child: Row(children: [
-                                OutlinedButton.icon(
-                                    onPressed: () => setState(() {
-                                          scale = 0.92;
-                                          offsetXFactor = 0;
-                                          offsetYFactor = 0;
-                                          contain = true;
-                                          edgeTune = 0.0;
-                                          cleanupMode = 'none';
-                                          colorTolerance = 28.0;
-                                          recognitionMode = 'balanced';
-                                          toolMode = 'move';
-                                          brushRadiusFactor = 0.024;
-                                          strokes.clear();
-                                          activeStroke = null;
-                                        }),
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    label: Text(tr('common.resetAll'))),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                    child: FilledButton.icon(
-                                        onPressed: () => Navigator.pop(
-                                            context, '__use_direct__'),
-                                        icon: const Icon(
-                                            Icons.check_circle_outline_rounded),
-                                        label:
-                                            Text(tr('sticker.useOriginal')))),
-                              ]),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  onPressed: () async {
-                                    final out = await saveAdjustedStickerImage(
-                                        sourceUri,
-                                        contain: contain,
-                                        scale: scale,
-                                        offsetXFactor: offsetXFactor,
-                                        offsetYFactor: offsetYFactor,
-                                        edgeTune: edgeTune,
-                                        cleanupMode: cleanupMode,
-                                        colorTolerance: colorTolerance,
-                                        recognitionMode: recognitionMode,
-                                        brushStrokes: strokes);
-                                    if (context.mounted)
-                                      Navigator.pop(context, out);
-                                  },
-                                  icon: const Icon(Icons.tune_rounded),
-                                  label: Text(tr('sticker.applyAndGenerate')),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )));
-        },
-      );
-    },
-  );
-  if (result == '__use_direct__') return sourceUri;
-  return result;
-}
-
-Future<String?> chooseStickerCandidate(
-    BuildContext context, Map<String, dynamic> payload) async {
-  final keepCandidates = context.store.settings.keepStickerCandidates;
-  final direct = (payload['selectedUri'] ?? '').toString().trim();
-  final rawCandidates = payload['candidates'];
-  final candidates = <Map<String, dynamic>>[];
-  if (rawCandidates is List) {
-    for (final item in rawCandidates) {
-      if (item is Map<String, dynamic>) {
-        candidates.add(item);
-      } else if (item is Map) {
-        candidates
-            .add(item.map((key, value) => MapEntry(key.toString(), value)));
-      }
-    }
-  }
-  if (candidates.isEmpty)
-    return direct.isEmpty ? null : await adjustStickerCover(context, direct);
-  if (candidates.length == 1) {
-    final uri = (candidates.first['uri'] ?? direct).toString().trim();
-    if (uri.isEmpty) return null;
-    cleanupUnusedStickerCandidates(payload, uri,
-        keepCandidates: keepCandidates);
-    final adjusted = await adjustStickerCover(context, uri);
-    if (adjusted != uri && !keepCandidates) {
-      deleteGeneratedStickerFile(uri);
-    }
-    return adjusted;
-  }
-  final selected = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (context) {
-      return SafeArea(
-        child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: ValoraGlassSheetSurface(
-                radius: 28,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                  decoration: BoxDecoration(
-                    color: valoraUseSceneLiquidGlass(context)
-                        ? Colors.transparent
-                        : (context.isDark
-                            ? const Color(0xFF111316)
-                            : Colors.white),
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(.15),
-                          blurRadius: 32,
-                          offset: const Offset(0, 18))
-                    ],
-                  ),
-                  child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Expanded(
-                              child: Text(tr('sticker.chooseCover'),
-                                  style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700))),
-                          TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: Text(tr('common.cancel'))),
-                        ]),
-                        const SizedBox(height: 4),
-                        Text(tr('sticker.chooseCoverHint'),
-                            style: TextStyle(color: kMuted, fontSize: 12)),
-                        const SizedBox(height: 14),
-                        Flexible(
-                          child: GridView.builder(
-                            shrinkWrap: true,
-                            itemCount: candidates.length,
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    crossAxisSpacing: 12,
-                                    mainAxisSpacing: 12,
-                                    childAspectRatio: .84),
-                            itemBuilder: (context, index) {
-                              final item = candidates[index];
-                              final uri = (item['uri'] ?? '').toString();
-                              final label = (item['label'] ??
-                                      tr('sticker.candidate')
-                                          .replaceAll('{n}', '${index + 1}'))
-                                  .toString();
-                              final engine = (item['engine'] ?? '').toString();
-                              final scoreValue = item['score'];
-                              final scoreText = scoreValue is num
-                                  ? '${(scoreValue * 100).toStringAsFixed(0)}${tr('common.scoreSuffix').replaceAll('{s}', '${(scoreValue * 100).toStringAsFixed(0)}')}'
-                                  : '';
-                              final isSuggested =
-                                  uri.isNotEmpty && uri == direct;
-                              final file = File(filePathFromUriText(uri));
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(22),
-                                onTap: () => Navigator.pop(context, uri),
-                                child: Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: context.isDark
-                                        ? Colors.white.withOpacity(.05)
-                                        : const Color(0xFFF8F9FB),
-                                    borderRadius: BorderRadius.circular(22),
-                                    border: Border.all(
-                                        color: isSuggested
-                                            ? const Color(0xFF7CC6F2)
-                                            : (context.isDark
-                                                ? Colors.white12
-                                                : Colors.black12),
-                                        width: isSuggested ? 1.6 : 1),
-                                  ),
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: Container(
-                                            width: double.infinity,
-                                            decoration: BoxDecoration(
-                                              color: context.isDark
-                                                  ? Colors.black
-                                                      .withOpacity(.18)
-                                                  : Colors.white,
-                                              borderRadius:
-                                                  BorderRadius.circular(18),
-                                            ),
-                                            child: file.existsSync()
-                                                ? ClipRRect(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            18),
-                                                    child: RepaintBoundary(
-                                                      child: Image.file(
-                                                        file,
-                                                        fit: BoxFit.contain,
-                                                        cacheWidth:
-                                                            _previewCacheSide(
-                                                                context,
-                                                                logicalSide:
-                                                                    260),
-                                                        cacheHeight:
-                                                            _previewCacheSide(
-                                                                context,
-                                                                logicalSide:
-                                                                    260),
-                                                        gaplessPlayback: true,
-                                                        filterQuality:
-                                                            FilterQuality
-                                                                .medium,
-                                                      ),
-                                                    ),
-                                                  )
-                                                : const Center(
-                                                    child: Icon(
-                                                        Icons
-                                                            .image_not_supported_outlined,
-                                                        color: kMuted)),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Row(children: [
-                                          Expanded(
-                                              child: Text(label,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w600))),
-                                          if (isSuggested)
-                                            const Icon(
-                                                Icons.auto_awesome_rounded,
-                                                size: 16,
-                                                color: Color(0xFF7CC6F2))
-                                        ]),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                            engine.isEmpty
-                                                ? tr('sticker.localEngine')
-                                                : engine,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                fontSize: 11, color: kMuted)),
-                                        if (scoreText.isNotEmpty)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 4),
-                                            child: Text(scoreText,
-                                                style: const TextStyle(
-                                                    fontSize: 11,
-                                                    color: Color(0xFF7CC6F2),
-                                                    fontWeight:
-                                                        FontWeight.w600)),
-                                          ),
-                                      ]),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ]),
-                ))),
-      );
-    },
-  );
-  if (selected != null && selected.trim().isNotEmpty) {
-    if (!context.mounted) return null;
-    cleanupUnusedStickerCandidates(payload, selected,
-        keepCandidates: keepCandidates);
-    final adjusted = await adjustStickerCover(context, selected);
-    if (adjusted != selected && !keepCandidates) {
-      deleteGeneratedStickerFile(selected);
-    }
-    return adjusted;
-  }
-  cleanupUnusedStickerCandidates(payload, '', keepCandidates: keepCandidates);
-  return null;
-}
-
-final Map<String, Size> _valoraImageSizeCache = <String, Size>{};
-
-int _previewCacheSide(BuildContext context, {double logicalSide = 360}) {
-  final ratio = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 2.0;
-  return (logicalSide * ratio).round().clamp(480, 1440).toInt();
-}
-
 Future<Size> _decodeImageSizeFromUri(String sourceUri) async {
-  final sourcePath = filePathFromUriText(sourceUri);
-  final cached = _valoraImageSizeCache[sourcePath];
-  if (cached != null) return cached;
-  final bytes = await File(sourcePath).readAsBytes();
-  final codec = await instantiateImageCodec(bytes);
-  final frame = await codec.getNextFrame();
-  final size =
-      Size(frame.image.width.toDouble(), frame.image.height.toDouble());
-  frame.image.dispose();
-  codec.dispose();
-  _valoraImageSizeCache[sourcePath] = size;
-  return size;
+  final buffer = await ui.ImmutableBuffer.fromFilePath(
+    filePathFromUriText(sourceUri),
+  );
+  try {
+    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+    try {
+      return Size(descriptor.width.toDouble(), descriptor.height.toDouble());
+    } finally {
+      descriptor.dispose();
+    }
+  } finally {
+    buffer.dispose();
+  }
+}
+
+Future<ui.Image> _decodeCoverImage(String sourceUri, int maxSide) async {
+  final buffer = await ui.ImmutableBuffer.fromFilePath(
+    filePathFromUriText(sourceUri),
+  );
+  try {
+    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+    try {
+      final longest = math.max(descriptor.width, descriptor.height);
+      final codec = await descriptor.instantiateCodec(
+        targetWidth: longest > maxSide
+            ? math.max(1, (maxSide * descriptor.width / longest).round())
+            : descriptor.width,
+        targetHeight: longest > maxSide
+            ? math.max(1, (maxSide * descriptor.height / longest).round())
+            : descriptor.height,
+      );
+      try {
+        return (await codec.getNextFrame()).image;
+      } finally {
+        codec.dispose();
+      }
+    } finally {
+      descriptor.dispose();
+    }
+  } finally {
+    buffer.dispose();
+  }
+}
+
+Future<Uint8List> _encodeCoverPicture(
+  ui.Picture picture,
+  int width,
+  int height,
+) async {
+  try {
+    final image = await picture.toImage(width, height);
+    try {
+      final png = await image.toByteData(format: ImageByteFormat.png);
+      if (png == null) throw StateError('PNG encoding failed');
+      return png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
+Future<String> _writeIconPng(
+  String sourceUri,
+  String prefix,
+  Uint8List bytes,
+) async {
+  final parent = File(filePathFromUriText(sourceUri)).parent.path;
+  final id = newId(prefix);
+  final temporary = File('$parent/.$id.png');
+  try {
+    await temporary.writeAsBytes(bytes, flush: true);
+    final output = await temporary.rename('$parent/$id.png');
+    return output.uri.toString();
+  } finally {
+    await _deleteEditorFile(temporary.uri.toString());
+  }
 }
 
 Rect _fitContainRect(Size imageSize, Size boxSize) {
@@ -2618,7 +2224,9 @@ Rect _fitContainRect(Size imageSize, Size boxSize) {
     return Rect.zero;
   }
   final scale = math.min(
-      boxSize.width / imageSize.width, boxSize.height / imageSize.height);
+    boxSize.width / imageSize.width,
+    boxSize.height / imageSize.height,
+  );
   final drawW = imageSize.width * scale;
   final drawH = imageSize.height * scale;
   final left = (boxSize.width - drawW) / 2;
@@ -2640,19 +2248,31 @@ Rect _defaultSquareCropForImageSize(Size imageSize) {
 
 /// Resizes a square in display pixels and returns normalized image coordinates.
 Rect resizeSquareCrop(
-    Rect crop, Size displayedImage, Alignment corner, Offset drag) {
+  Rect crop,
+  Size displayedImage,
+  Alignment corner,
+  Offset drag,
+) {
   final w = displayedImage.width, h = displayedImage.height;
   if (w <= 0 || h <= 0) return crop;
   final left = corner.x < 0, top = corner.y < 0;
   final anchorX = (left ? crop.right : crop.left) * w;
   final anchorY = (top ? crop.bottom : crop.top) * h;
-  final limit =
-      math.min(left ? anchorX : w - anchorX, top ? anchorY : h - anchorY);
+  final limit = math.min(
+    left ? anchorX : w - anchorX,
+    top ? anchorY : h - anchorY,
+  );
   final delta = (corner.x * drag.dx + corner.y * drag.dy) / 2;
-  final side = (crop.width * w + delta)
-      .clamp(math.min(limit, math.min(w, h) * .16), limit);
-  return Rect.fromLTWH((left ? anchorX - side : anchorX) / w,
-      (top ? anchorY - side : anchorY) / h, side / w, side / h);
+  final side = (crop.width * w + delta).clamp(
+    math.min(limit, math.min(w, h) * .16),
+    limit,
+  );
+  return Rect.fromLTWH(
+    (left ? anchorX - side : anchorX) / w,
+    (top ? anchorY - side : anchorY) / h,
+    side / w,
+    side / h,
+  );
 }
 
 Offset _normalizedPointFromLocal(Offset local, Rect imageRect) {
@@ -2667,26 +2287,34 @@ Offset _normalizedPointFromLocal(Offset local, Rect imageRect) {
   return Offset(dx, dy);
 }
 
-(RRect, RRect) _frameGeometry(double canvasSizeDouble, double frameWidthFactor,
-    double cornerRadiusFactor, double cardInsetFactor) {
+(RRect, RRect) _frameGeometry(
+  double canvasSizeDouble,
+  double frameWidthFactor,
+  double cornerRadiusFactor,
+  double cardInsetFactor,
+) {
   final outerInset = canvasSizeDouble * cardInsetFactor;
-  final cardRect = Rect.fromLTWH(outerInset, outerInset,
-      canvasSizeDouble - outerInset * 2, canvasSizeDouble - outerInset * 2);
+  final cardRect = Rect.fromLTWH(
+    outerInset,
+    outerInset,
+    canvasSizeDouble - outerInset * 2,
+    canvasSizeDouble - outerInset * 2,
+  );
   final radius = (canvasSizeDouble * cornerRadiusFactor)
-      .clamp(canvasSizeDouble * 20 / 1024, canvasSizeDouble * 180 / 1024)
+      .clamp(0.0, cardRect.shortestSide / 2)
       .toDouble();
   final cardRRect = RRect.fromRectAndRadius(cardRect, Radius.circular(radius));
   final frameWidth = (canvasSizeDouble * frameWidthFactor)
-      .clamp(canvasSizeDouble * 14 / 1024, canvasSizeDouble * 120 / 1024)
+      .clamp(0.0, cardRect.shortestSide * .48)
       .toDouble();
   final innerRect = cardRect.deflate(frameWidth);
-  final innerRadius = math
-      .max(canvasSizeDouble * 12 / 1024, radius - frameWidth * 0.7)
+  final innerRadius = (radius - frameWidth)
+      .clamp(0.0, innerRect.shortestSide / 2)
       .toDouble();
 
   return (
     cardRRect,
-    RRect.fromRectAndRadius(innerRect, Radius.circular(innerRadius))
+    RRect.fromRectAndRadius(innerRect, Radius.circular(innerRadius)),
   );
 }
 
@@ -2696,47 +2324,51 @@ Future<Uint8List> renderFramedCoverPngBytes(
   required double frameWidthFactor,
   required double cornerRadiusFactor,
   required double cardInsetFactor,
+  bool addFrame = true,
   int canvasSize = 1024,
 }) async {
-  final sourcePath = filePathFromUriText(sourceUri);
-  final bytes = await File(sourcePath).readAsBytes();
-  final codec = await instantiateImageCodec(bytes);
-  final frame = await codec.getNextFrame();
-  final image = frame.image;
-  final recorder = PictureRecorder();
-  final canvas = Canvas(recorder);
-  final canvasSizeDouble = canvasSize.toDouble();
-
-  final (cardRRect, clipRRect) = _frameGeometry(
-      canvasSizeDouble, frameWidthFactor, cornerRadiusFactor, cardInsetFactor);
-  final innerRect = clipRRect.outerRect;
-  canvas.drawShadow(
-      Path()..addRRect(cardRRect), Colors.black.withOpacity(.18), 18, true);
-  canvas.drawRRect(cardRRect, Paint()..color = Colors.white);
-
-  final srcRect = Rect.fromLTRB(
-    cropRect.left * image.width,
-    cropRect.top * image.height,
-    cropRect.right * image.width,
-    cropRect.bottom * image.height,
-  );
-  canvas.save();
-  canvas.clipRRect(clipRRect);
-  canvas.drawImageRect(
-      image, srcRect, innerRect, Paint()..filterQuality = FilterQuality.high);
-  canvas.restore();
-
-  final picture = recorder.endRecording();
-  final outImage = await picture.toImage(canvasSize, canvasSize);
+  final image = await _decodeCoverImage(sourceUri, 2048);
   try {
-    final byteData = await outImage.toByteData(format: ImageByteFormat.png);
-    if (byteData == null) throw StateError('PNG encoding failed');
-    return byteData.buffer.asUint8List();
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final side = canvasSize.toDouble();
+    final source = Rect.fromLTRB(
+      cropRect.left * image.width,
+      cropRect.top * image.height,
+      cropRect.right * image.width,
+      cropRect.bottom * image.height,
+    );
+    var destination = Offset.zero & Size.square(side);
+    if (addFrame) {
+      final (card, photo) = _frameGeometry(
+        side,
+        frameWidthFactor,
+        cornerRadiusFactor,
+        cardInsetFactor,
+      );
+      canvas.drawShadow(
+        Path()..addRRect(card),
+        Colors.black.withOpacity(.18),
+        18,
+        true,
+      );
+      canvas.drawRRect(card, Paint()..color = Colors.white);
+      canvas.clipRRect(photo);
+      destination = photo.outerRect;
+    }
+    canvas.drawImageRect(
+      image,
+      source,
+      destination,
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    return await _encodeCoverPicture(
+      recorder.endRecording(),
+      canvasSize,
+      canvasSize,
+    );
   } finally {
-    outImage.dispose();
-    picture.dispose();
     image.dispose();
-    codec.dispose();
   }
 }
 
@@ -2746,38 +2378,40 @@ Future<String> saveFramedCoverImage(
   required double frameWidthFactor,
   required double cornerRadiusFactor,
   required double cardInsetFactor,
+  bool addFrame = true,
 }) async {
-  final pngBytes = await renderFramedCoverPngBytes(
+  final png = await renderFramedCoverPngBytes(
     sourceUri,
     cropRect: cropRect,
     frameWidthFactor: frameWidthFactor,
     cornerRadiusFactor: cornerRadiusFactor,
     cardInsetFactor: cardInsetFactor,
-    canvasSize: 1024,
+    addFrame: addFrame,
   );
-  final sourcePath = filePathFromUriText(sourceUri);
-  final sourceFile = File(sourcePath);
-  final outFile = File(
-      '${sourceFile.parent.path}/framed_cover_${DateTime.now().millisecondsSinceEpoch}.png');
-  await outFile.writeAsBytes(pngBytes, flush: true);
-  return 'file://${outFile.path}';
+  return _writeIconPng(
+    sourceUri,
+    addFrame ? 'framed_cover' : 'cropped_cover',
+    png,
+  );
 }
 
 class _CropSelectionPainter extends CustomPainter {
   final Rect imageRect;
   final Rect cropRect;
   final double borderRadius;
-  const _CropSelectionPainter(
-      {required this.imageRect,
-      required this.cropRect,
-      required this.borderRadius});
+  const _CropSelectionPainter({
+    required this.imageRect,
+    required this.cropRect,
+    required this.borderRadius,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final full = Path()..addRect(Offset.zero & size);
     final crop = Path()
       ..addRRect(
-          RRect.fromRectAndRadius(cropRect, Radius.circular(borderRadius)));
+        RRect.fromRectAndRadius(cropRect, Radius.circular(borderRadius)),
+      );
     final mask = Path.combine(PathOperation.difference, full, crop);
     canvas.drawPath(mask, Paint()..color = Colors.black.withOpacity(.38));
     final grid = Paint()
@@ -2789,9 +2423,15 @@ class _CropSelectionPainter extends CustomPainter {
       final x = cropRect.left + cropRect.width * fraction;
       final y = cropRect.top + cropRect.height * fraction;
       canvas.drawLine(
-          Offset(x, cropRect.top), Offset(x, cropRect.bottom), grid);
+        Offset(x, cropRect.top),
+        Offset(x, cropRect.bottom),
+        grid,
+      );
       canvas.drawLine(
-          Offset(cropRect.left, y), Offset(cropRect.right, y), grid);
+        Offset(cropRect.left, y),
+        Offset(cropRect.right, y),
+        grid,
+      );
     }
     canvas.restore();
     canvas.drawRRect(
@@ -2856,12 +2496,20 @@ class _DirectCropSelectionPreviewState
         );
 
         Rect movedBy(Offset delta) {
-          final x = (_initial.left + delta.dx / imageRect.width)
-              .clamp(0.0, math.max(0.0, 1 - _initial.width));
-          final y = (_initial.top + delta.dy / imageRect.height)
-              .clamp(0.0, math.max(0.0, 1 - _initial.height));
+          final x = (_initial.left + delta.dx / imageRect.width).clamp(
+            0.0,
+            math.max(0.0, 1 - _initial.width),
+          );
+          final y = (_initial.top + delta.dy / imageRect.height).clamp(
+            0.0,
+            math.max(0.0, 1 - _initial.height),
+          );
           return Rect.fromLTWH(
-              x.toDouble(), y.toDouble(), _initial.width, _initial.height);
+            x.toDouble(),
+            y.toDouble(),
+            _initial.width,
+            _initial.height,
+          );
         }
 
         Widget handle(Alignment corner) {
@@ -2875,19 +2523,27 @@ class _DirectCropSelectionPreviewState
               behavior: HitTestBehavior.opaque,
               onPanStart: _start,
               onPanUpdate: (details) => widget.onCropRectChanged(
-                  resizeSquareCrop(_initial, imageRect.size, corner,
-                      details.globalPosition - _origin)),
+                resizeSquareCrop(
+                  _initial,
+                  imageRect.size,
+                  corner,
+                  details.globalPosition - _origin,
+                ),
+              ),
               child: Center(
-                  child: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.black26),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black26, blurRadius: 3)
-                          ]))),
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.black26),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 3),
+                    ],
+                  ),
+                ),
+              ),
             ),
           );
         }
@@ -2895,33 +2551,41 @@ class _DirectCropSelectionPreviewState
         return ClipRRect(
           borderRadius: BorderRadius.circular(26),
           child: Container(
-            color: context.isDark
-                ? Colors.white.withOpacity(.05)
-                : const Color(0xFFF2F5F8),
-            child: Stack(children: [
-              Positioned.fill(child: Image.file(file, fit: BoxFit.contain)),
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _CropSelectionPainter(
+            color: _iconCanvasColor(context),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Image.file(
+                    file,
+                    fit: BoxFit.contain,
+                    cacheWidth: _coverPreviewWidth(imageSize),
+                  ),
+                ),
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _CropSelectionPainter(
                       imageRect: imageRect,
                       cropRect: cropDisplayRect,
-                      borderRadius: widget.borderRadius),
+                      borderRadius: widget.borderRadius,
+                    ),
+                  ),
                 ),
-              ),
-              Positioned.fromRect(
-                rect: cropDisplayRect,
-                child: GestureDetector(
-                  onPanStart: _start,
-                  onPanUpdate: (details) => widget.onCropRectChanged(
-                      movedBy(details.globalPosition - _origin)),
-                  child: Container(color: Colors.transparent),
+                Positioned.fromRect(
+                  rect: cropDisplayRect,
+                  child: GestureDetector(
+                    onPanStart: _start,
+                    onPanUpdate: (details) => widget.onCropRectChanged(
+                      movedBy(details.globalPosition - _origin),
+                    ),
+                    child: Container(color: Colors.transparent),
+                  ),
                 ),
-              ),
-              handle(Alignment.topLeft),
-              handle(Alignment.topRight),
-              handle(Alignment.bottomLeft),
-              handle(Alignment.bottomRight),
-            ]),
+                handle(Alignment.topLeft),
+                handle(Alignment.topRight),
+                handle(Alignment.bottomLeft),
+                handle(Alignment.bottomRight),
+              ],
+            ),
           ),
         );
       },
@@ -2930,14 +2594,17 @@ class _DirectCropSelectionPreviewState
 }
 
 class _FramedCoverThumbnail extends StatelessWidget {
-  const _FramedCoverThumbnail(
-      {required this.uri,
-      required this.crop,
-      required this.frameWidth,
-      required this.radius,
-      required this.inset});
+  const _FramedCoverThumbnail({
+    required this.uri,
+    required this.imageSize,
+    required this.crop,
+    required this.frameWidth,
+    required this.radius,
+    required this.inset,
+  });
 
   final String uri;
+  final Size imageSize;
   final Rect crop;
   final double frameWidth, radius, inset;
 
@@ -2946,376 +2613,48 @@ class _FramedCoverThumbnail extends StatelessWidget {
     const side = 68.0;
     final (card, photo) = _frameGeometry(side, frameWidth, radius, inset);
     return ExcludeSemantics(
-        child: SizedBox.square(
-            dimension: side,
-            child: Stack(children: [
-              Positioned.fromRect(
-                  rect: card.outerRect,
-                  child: DecoratedBox(
-                      decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(card.tlRadiusX),
-                          boxShadow: const [
-                        BoxShadow(color: Colors.black26, blurRadius: 2)
-                      ]))),
-              Positioned.fromRect(
-                  rect: photo.outerRect,
-                  child: ClipRRect(
-                      borderRadius: BorderRadius.circular(photo.tlRadiusX),
-                      child: Stack(children: [
-                        Positioned(
-                            left: -crop.left * photo.width / crop.width,
-                            top: -crop.top * photo.height / crop.height,
-                            width: photo.width / crop.width,
-                            height: photo.height / crop.height,
-                            child: Image.file(File(filePathFromUriText(uri)),
-                                fit: BoxFit.fill))
-                      ]))),
-            ])));
-  }
-}
-
-Future<String?> editFramedCover(BuildContext context, String sourceUri) async {
-  Rect cropRect = const Rect.fromLTWH(0.12, 0.12, 0.76, 0.76);
-  bool saving = false;
-  Size? sourceSize;
-  double frameWidthFactor = 0.04;
-  double cornerRadiusFactor = 0.11;
-  double cardInsetFactor = 0.06;
-  final imageSizeFuture = _decodeImageSizeFromUri(sourceUri);
-
-  final result = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      return FutureBuilder<Size>(
-          future: imageSizeFuture,
-          builder: (context, snapshot) {
-            final imageSize = snapshot.data;
-            if (sourceSize == null && imageSize != null) {
-              sourceSize = imageSize;
-              cropRect = _defaultSquareCropForImageSize(imageSize);
-            }
-            return StatefulBuilder(
-              builder: (context, setState) {
-                Widget sectionCard({required Widget child}) => Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: context.isDark
-                            ? Colors.white.withOpacity(.04)
-                            : const Color(0xFFF7F9FC),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                            color: context.isDark
-                                ? Colors.white10
-                                : Colors.black12),
+      child: SizedBox.square(
+        dimension: side,
+        child: Stack(
+          children: [
+            Positioned.fromRect(
+              rect: card.outerRect,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(card.tlRadiusX),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black26, blurRadius: 2),
+                  ],
+                ),
+              ),
+            ),
+            Positioned.fromRect(
+              rect: photo.outerRect,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(photo.tlRadiusX),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: -crop.left * photo.width / crop.width,
+                      top: -crop.top * photo.height / crop.height,
+                      width: photo.width / crop.width,
+                      height: photo.height / crop.height,
+                      child: Image.file(
+                        File(filePathFromUriText(uri)),
+                        fit: BoxFit.fill,
+                        cacheWidth: _coverPreviewWidth(imageSize),
                       ),
-                      child: child,
-                    );
-                return Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                    child: ValoraGlassSheetSurface(
-                        radius: 28,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: valoraUseSceneLiquidGlass(context)
-                                ? Colors.transparent
-                                : (context.isDark
-                                    ? const Color(0xFF111316)
-                                    : Colors.white),
-                            borderRadius: BorderRadius.circular(28),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Colors.black.withOpacity(.16),
-                                  blurRadius: 30,
-                                  offset: const Offset(0, 16))
-                            ],
-                          ),
-                          child: SafeArea(
-                            child: SizedBox(
-                              height: MediaQuery.sizeOf(context).height * 0.92,
-                              child: Column(children: [
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 14, 12, 8),
-                                  child: Row(children: [
-                                    Expanded(
-                                        child: Text(tr('sticker.frameCrop'),
-                                            style: TextStyle(
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.w700))),
-                                    TextButton(
-                                        onPressed: () => Navigator.pop(context),
-                                        child: Text(tr('common.cancel'))),
-                                  ]),
-                                ),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 16),
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(tr('sticker.frameCropDesc'),
-                                        style: TextStyle(
-                                            fontSize: 12, color: kMuted)),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16),
-                                  child: SizedBox(
-                                    height: math.min(
-                                        MediaQuery.sizeOf(context).width - 32,
-                                        MediaQuery.sizeOf(context).height *
-                                            .39),
-                                    child: imageSize != null
-                                        ? _DirectCropSelectionPreview(
-                                            uri: sourceUri,
-                                            imageSize: imageSize,
-                                            cropRect: cropRect,
-                                            borderRadius: 0,
-                                            onCropRectChanged: (v) =>
-                                                setState(() => cropRect = v))
-                                        : Center(
-                                            child: snapshot.hasError
-                                                ? Text(tr(
-                                                    'native.error.invalidFormat'))
-                                                : const CircularProgressIndicator(
-                                                    strokeWidth: 2)),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    physics: const BouncingScrollPhysics(),
-                                    padding: const EdgeInsets.fromLTRB(
-                                        16, 0, 16, 12),
-                                    child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          sectionCard(
-                                              child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                Row(children: [
-                                                  Expanded(
-                                                      child: Text(
-                                                          tr(
-                                                              'sticker.frameStyle'),
-                                                          style: const TextStyle(
-                                                              fontSize: 14,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700))),
-                                                  if (imageSize != null)
-                                                    _FramedCoverThumbnail(
-                                                        uri: sourceUri,
-                                                        crop: cropRect,
-                                                        frameWidth:
-                                                            frameWidthFactor,
-                                                        radius:
-                                                            cornerRadiusFactor,
-                                                        inset: cardInsetFactor)
-                                                ]),
-                                                const SizedBox(height: 10),
-                                                Row(children: [
-                                                  const Icon(
-                                                      Icons.crop_square_rounded,
-                                                      size: 18,
-                                                      color: kMuted),
-                                                  const SizedBox(width: 8),
-                                                  Text(tr('sticker.frameThickness'),
-                                                      style: TextStyle(
-                                                          fontSize: 13,
-                                                          color: kMuted)),
-                                                  Expanded(
-                                                      child: ValoraAdaptiveSlider(
-                                                          min: 0.02,
-                                                          max: 0.10,
-                                                          value:
-                                                              frameWidthFactor,
-                                                          semanticLabel: tr(
-                                                              'sticker.frameThickness'),
-                                                          onChanged: (v) =>
-                                                              setState(() =>
-                                                                  frameWidthFactor =
-                                                                      v))),
-                                                  SizedBox(
-                                                      width: 44,
-                                                      child: Text(
-                                                          frameWidthFactor
-                                                              .toStringAsFixed(
-                                                                  2),
-                                                          textAlign:
-                                                              TextAlign.right,
-                                                          style:
-                                                              const TextStyle(
-                                                                  fontSize: 12,
-                                                                  color:
-                                                                      kMuted))),
-                                                ]),
-                                                Row(children: [
-                                                  const Icon(
-                                                      Icons
-                                                          .rounded_corner_rounded,
-                                                      size: 18,
-                                                      color: kMuted),
-                                                  const SizedBox(width: 8),
-                                                  Text(tr('sticker.cornerRadius'),
-                                                      style: TextStyle(
-                                                          fontSize: 13,
-                                                          color: kMuted)),
-                                                  Expanded(
-                                                      child: ValoraAdaptiveSlider(
-                                                          min: 0.06,
-                                                          max: 0.18,
-                                                          value:
-                                                              cornerRadiusFactor,
-                                                          semanticLabel: tr(
-                                                              'sticker.cornerRadius'),
-                                                          onChanged: (v) =>
-                                                              setState(() =>
-                                                                  cornerRadiusFactor =
-                                                                      v))),
-                                                  SizedBox(
-                                                      width: 44,
-                                                      child: Text(
-                                                          cornerRadiusFactor
-                                                              .toStringAsFixed(
-                                                                  2),
-                                                          textAlign:
-                                                              TextAlign.right,
-                                                          style:
-                                                              const TextStyle(
-                                                                  fontSize: 12,
-                                                                  color:
-                                                                      kMuted))),
-                                                ]),
-                                                Row(children: [
-                                                  const Icon(
-                                                      Icons.fit_screen_rounded,
-                                                      size: 18,
-                                                      color: kMuted),
-                                                  const SizedBox(width: 8),
-                                                  Text(
-                                                      tr('sticker.outerMargin'),
-                                                      style: TextStyle(
-                                                          fontSize: 13,
-                                                          color: kMuted)),
-                                                  Expanded(
-                                                      child: ValoraAdaptiveSlider(
-                                                          min: 0.03,
-                                                          max: 0.12,
-                                                          value:
-                                                              cardInsetFactor,
-                                                          semanticLabel: tr(
-                                                              'sticker.outerMargin'),
-                                                          onChanged: (v) =>
-                                                              setState(() =>
-                                                                  cardInsetFactor =
-                                                                      v))),
-                                                  SizedBox(
-                                                      width: 44,
-                                                      child: Text(
-                                                          cardInsetFactor
-                                                              .toStringAsFixed(
-                                                                  2),
-                                                          textAlign:
-                                                              TextAlign.right,
-                                                          style:
-                                                              const TextStyle(
-                                                                  fontSize: 12,
-                                                                  color:
-                                                                      kMuted))),
-                                                ]),
-                                              ])),
-                                        ]),
-                                  ),
-                                ),
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                                  child: Row(children: [
-                                    OutlinedButton.icon(
-                                      onPressed: () => setState(() {
-                                        if (sourceSize != null)
-                                          cropRect =
-                                              _defaultSquareCropForImageSize(
-                                                  sourceSize!);
-                                        frameWidthFactor = 0.04;
-                                        cornerRadiusFactor = 0.11;
-                                        cardInsetFactor = 0.06;
-                                      }),
-                                      icon: const Icon(Icons.refresh_rounded),
-                                      label: Text(tr('common.reset')),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: FilledButton.icon(
-                                        onPressed: saving || imageSize == null
-                                            ? null
-                                            : () async {
-                                                setState(() => saving = true);
-                                                try {
-                                                  final out =
-                                                      await saveFramedCoverImage(
-                                                    sourceUri,
-                                                    cropRect: cropRect,
-                                                    frameWidthFactor:
-                                                        frameWidthFactor,
-                                                    cornerRadiusFactor:
-                                                        cornerRadiusFactor,
-                                                    cardInsetFactor:
-                                                        cardInsetFactor,
-                                                  );
-                                                  if (context.mounted &&
-                                                      ModalRoute.of(context)
-                                                              ?.isCurrent ==
-                                                          true) {
-                                                    Navigator.pop(context, out);
-                                                  } else {
-                                                    deleteGeneratedStickerFile(
-                                                        out);
-                                                  }
-                                                } catch (_) {
-                                                  if (context.mounted) {
-                                                    setState(
-                                                        () => saving = false);
-                                                    showNativeSnack(context,
-                                                        tr('native.error.processingFailed'));
-                                                  }
-                                                }
-                                              },
-                                        icon: const Icon(
-                                            Icons.check_circle_outline_rounded),
-                                        label:
-                                            Text(tr('sticker.generateFrame')),
-                                      ),
-                                    ),
-                                  ]),
-                                ),
-                              ]),
-                            ),
-                          ),
-                        )));
-              },
-            );
-          });
-    },
-  );
-  return result;
-}
-
-Future<String?> createFramedCoverFromPicker(BuildContext context) async {
-  final result = await NativeBridge.pickImageResult();
-  if (!context.mounted) return null;
-  if (showNativeBridgeFailure(context, result)) return null;
-  final uri = result.value;
-  if (result.isCancelled || uri == null || uri.trim().isEmpty) return null;
-  return editFramedCover(context, uri);
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 List<Offset> _smoothTracePoints(List<Offset> raw, {int iterations = 2}) {
@@ -3335,8 +2674,12 @@ List<Offset> _smoothTracePoints(List<Offset> raw, {int iterations = 2}) {
     points = next;
   }
   return points
-      .map((p) => Offset(
-          p.dx.clamp(0.0, 1.0).toDouble(), p.dy.clamp(0.0, 1.0).toDouble()))
+      .map(
+        (p) => Offset(
+          p.dx.clamp(0.0, 1.0).toDouble(),
+          p.dy.clamp(0.0, 1.0).toDouble(),
+        ),
+      )
       .toList();
 }
 
@@ -3359,11 +2702,16 @@ class _TraceOverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
-    final normalized =
-        points.length > 3 ? _smoothTracePoints(points, iterations: 1) : points;
+    final normalized = points.length > 3
+        ? _smoothTracePoints(points, iterations: 1)
+        : points;
     final mapped = normalized
-        .map((p) => Offset(imageRect.left + p.dx * imageRect.width,
-            imageRect.top + p.dy * imageRect.height))
+        .map(
+          (p) => Offset(
+            imageRect.left + p.dx * imageRect.width,
+            imageRect.top + p.dy * imageRect.height,
+          ),
+        )
         .toList();
     final path = _pathFromPoints(mapped, close: mapped.length > 2);
     if (mapped.length > 2) {
@@ -3371,35 +2719,39 @@ class _TraceOverlayPainter extends CustomPainter {
       final mask = Path.combine(PathOperation.difference, full, path);
       canvas.drawPath(mask, Paint()..color = Colors.black.withOpacity(.28));
       canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.fill
-            ..color = const Color(0xFF7CC6F2).withOpacity(.10));
+        path,
+        Paint()
+          ..style = PaintingStyle.fill
+          ..color = const Color(0xFF7CC6F2).withOpacity(.10),
+      );
       canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 8
-            ..strokeJoin = StrokeJoin.round
-            ..strokeCap = StrokeCap.round
-            ..color = Colors.white.withOpacity(.88));
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 8
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withOpacity(.88),
+      );
       canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
-            ..strokeJoin = StrokeJoin.round
-            ..strokeCap = StrokeCap.round
-            ..color = const Color(0xFF7CC6F2));
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFF7CC6F2),
+      );
     } else {
       canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..strokeJoin = StrokeJoin.round
-            ..strokeCap = StrokeCap.round
-            ..color = const Color(0xFF7CC6F2));
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFF7CC6F2),
+      );
     }
     // Show only a few anchor dots so the preview does not look jagged/noisy.
     final stride = math.max(1, (mapped.length / 18).ceil());
@@ -3407,19 +2759,21 @@ class _TraceOverlayPainter extends CustomPainter {
       final p = mapped[i];
       canvas.drawCircle(p, 3.6, Paint()..color = Colors.white);
       canvas.drawCircle(
-          p,
-          3.6,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2
-            ..color = const Color(0xFF7CC6F2));
+        p,
+        3.6,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = const Color(0xFF7CC6F2),
+      );
     }
   }
 
   @override
   bool shouldRepaint(covariant _TraceOverlayPainter oldDelegate) {
     if (oldDelegate.imageRect != imageRect ||
-        oldDelegate.points.length != points.length) return true;
+        oldDelegate.points.length != points.length)
+      return true;
     if (points.isEmpty) return false;
     return oldDelegate.points.first != points.first ||
         oldDelegate.points.last != points.last;
@@ -3450,45 +2804,59 @@ class _ManualTracePreview extends StatelessWidget {
         return ClipRRect(
           borderRadius: BorderRadius.circular(26),
           child: Container(
-            color: context.isDark
-                ? Colors.white.withOpacity(.05)
-                : const Color(0xFFF2F5F8),
+            color: _iconCanvasColor(context),
             child: GestureDetector(
               onPanStart: (details) => onPointStart(
-                  _normalizedPointFromLocal(details.localPosition, imageRect)),
+                _normalizedPointFromLocal(details.localPosition, imageRect),
+              ),
               onPanUpdate: (details) => onPointAppend(
-                  _normalizedPointFromLocal(details.localPosition, imageRect)),
-              child: Stack(children: [
-                Positioned.fill(
+                _normalizedPointFromLocal(details.localPosition, imageRect),
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(
                     child: RepaintBoundary(
-                        child: Image.file(file,
-                            fit: BoxFit.contain,
-                            cacheWidth: _previewCacheSide(context),
-                            cacheHeight: _previewCacheSide(context),
-                            gaplessPlayback: true,
-                            filterQuality: FilterQuality.medium))),
-                Positioned.fill(
-                    child: RepaintBoundary(
-                        child: CustomPaint(
-                            isComplex: true,
-                            willChange: true,
-                            painter: _TraceOverlayPainter(
-                                imageRect: imageRect,
-                                points: List<Offset>.of(points))))),
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(.42),
-                        borderRadius: BorderRadius.circular(999)),
-                    child: Text(tr('sticker.manualTrace'),
-                        style: TextStyle(fontSize: 11, color: Colors.white)),
+                      child: Image.file(
+                        file,
+                        fit: BoxFit.contain,
+                        cacheWidth: _coverPreviewWidth(imageSize),
+                        gaplessPlayback: true,
+                        filterQuality: FilterQuality.medium,
+                      ),
+                    ),
                   ),
-                ),
-              ]),
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        isComplex: true,
+                        willChange: true,
+                        painter: _TraceOverlayPainter(
+                          imageRect: imageRect,
+                          points: List<Offset>.of(points),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    top: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(.42),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        tr('sticker.manualTrace'),
+                        style: TextStyle(fontSize: 11, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -3498,281 +2866,54 @@ class _ManualTracePreview extends StatelessWidget {
 }
 
 Future<String> saveTracedStickerImage(
-    String sourceUri, List<Offset> points) async {
-  final sourcePath = filePathFromUriText(sourceUri);
-  final sourceSize = await _decodeImageSizeFromUri(sourceUri);
-  final bytes = await File(sourcePath).readAsBytes();
-  final maxSide = math.max(sourceSize.width, sourceSize.height);
-  final targetWidth =
-      maxSide > 1800 ? (sourceSize.width / maxSide * 1800).round() : null;
-  final targetHeight =
-      maxSide > 1800 ? (sourceSize.height / maxSide * 1800).round() : null;
-  final codec = await instantiateImageCodec(bytes,
-      targetWidth: targetWidth, targetHeight: targetHeight);
-  final frame = await codec.getNextFrame();
-  final image = frame.image;
-  final smooth = _smoothTracePoints(points, iterations: 2);
-  final pixelPoints = smooth
-      .map((p) => Offset(p.dx * image.width, p.dy * image.height))
-      .toList();
-  double minX = pixelPoints.map((e) => e.dx).reduce(math.min);
-  double maxX = pixelPoints.map((e) => e.dx).reduce(math.max);
-  double minY = pixelPoints.map((e) => e.dy).reduce(math.min);
-  double maxY = pixelPoints.map((e) => e.dy).reduce(math.max);
-  final baseSide = math.max(maxX - minX, maxY - minY);
-  final strokeWidth = math.max(14.0, baseSide * 0.055);
-  final padding =
-      math.max(image.width, image.height) * 0.025 + strokeWidth * 1.4;
-  minX = (minX - padding).clamp(0.0, image.width.toDouble()).toDouble();
-  minY = (minY - padding).clamp(0.0, image.height.toDouble()).toDouble();
-  maxX = (maxX + padding).clamp(0.0, image.width.toDouble()).toDouble();
-  maxY = (maxY + padding).clamp(0.0, image.height.toDouble()).toDouble();
-  final outW = math.max(1, (maxX - minX).ceil());
-  final outH = math.max(1, (maxY - minY).ceil());
-  final recorder = PictureRecorder();
-  final canvas = Canvas(recorder);
-  final path = _pathFromPoints(
+  String sourceUri,
+  List<Offset> points,
+) async {
+  final image = await _decodeCoverImage(sourceUri, 1800);
+  try {
+    final smooth = _smoothTracePoints(points, iterations: 2);
+    final pixelPoints = smooth
+        .map((p) => Offset(p.dx * image.width, p.dy * image.height))
+        .toList();
+    double minX = pixelPoints.map((e) => e.dx).reduce(math.min);
+    double maxX = pixelPoints.map((e) => e.dx).reduce(math.max);
+    double minY = pixelPoints.map((e) => e.dy).reduce(math.min);
+    double maxY = pixelPoints.map((e) => e.dy).reduce(math.max);
+    if (maxX - minX < 1 || maxY - minY < 1) {
+      throw ArgumentError('Trace must enclose an area');
+    }
+    // The final render adds the adjustable white rim once. Keep transparent
+    // space around the raw selection even where it touches a photo edge.
+    final padding = math.max(maxX - minX, maxY - minY) * .045;
+    minX -= padding;
+    minY -= padding;
+    maxX += padding;
+    maxY += padding;
+    final outW = math.max(1, (maxX - minX).ceil());
+    final outH = math.max(1, (maxY - minY).ceil());
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final path = _pathFromPoints(
       pixelPoints.map((p) => Offset(p.dx - minX, p.dy - minY)).toList(),
-      close: true);
-  // Sticker style: draw a white outline and a soft shadow behind the clipped subject.
-  canvas.drawPath(
-    path,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth * 1.18
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.black.withOpacity(.10)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-  );
-  canvas.drawPath(
-    path,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white,
-  );
-  canvas.save();
-  canvas.clipPath(path);
-  canvas.drawImage(
-      image, Offset(-minX, -minY), Paint()..filterQuality = FilterQuality.high);
-  canvas.restore();
-  final outImage = await recorder.endRecording().toImage(outW, outH);
-  final byteData = await outImage.toByteData(format: ImageByteFormat.png);
-  final outFile = File(
-      '${File(sourcePath).parent.path}/manual_trace_sticker_${DateTime.now().millisecondsSinceEpoch}.png');
-  await outFile.writeAsBytes(byteData?.buffer.asUint8List() ?? Uint8List(0),
-      flush: true);
-  return 'file://${outFile.path}';
-}
-
-Future<String?> editManualTraceSticker(
-    BuildContext context, String sourceUri) async {
-  final imageSizeFuture = _decodeImageSizeFromUri(sourceUri);
-  final points = <Offset>[];
-  final result = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      return StatefulBuilder(
-        builder: (context, setState) {
-          Widget sectionCard({required Widget child}) => Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: context.isDark
-                      ? Colors.white.withOpacity(.04)
-                      : const Color(0xFFF7F9FC),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: context.isDark ? Colors.white10 : Colors.black12),
-                ),
-                child: child,
-              );
-          return Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: ValoraGlassSheetSurface(
-                  radius: 28,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: valoraUseSceneLiquidGlass(context)
-                          ? Colors.transparent
-                          : (context.isDark
-                              ? const Color(0xFF111316)
-                              : Colors.white),
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black.withOpacity(.16),
-                            blurRadius: 30,
-                            offset: const Offset(0, 16))
-                      ],
-                    ),
-                    child: SafeArea(
-                      child: SizedBox(
-                        height: MediaQuery.sizeOf(context).height * 0.92,
-                        child: Column(children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-                            child: Row(children: [
-                              Expanded(
-                                  child: Text(tr('sticker.manualTrace'),
-                                      style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w700))),
-                              TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: Text(tr('common.cancel'))),
-                            ]),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 16),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(tr('sticker.manualTraceDesc'),
-                                  style:
-                                      TextStyle(fontSize: 12, color: kMuted)),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: SizedBox(
-                              height: math.min(
-                                  MediaQuery.sizeOf(context).width - 32,
-                                  MediaQuery.sizeOf(context).height * .39),
-                              child: FutureBuilder<Size>(
-                                future: imageSizeFuture,
-                                builder: (context, snapshot) {
-                                  if (snapshot.connectionState !=
-                                      ConnectionState.done) {
-                                    return ClipRRect(
-                                        borderRadius: BorderRadius.circular(26),
-                                        child: const ColoredBox(
-                                            color: Color(0xFFF2F5F8),
-                                            child: Center(
-                                                child:
-                                                    CircularProgressIndicator(
-                                                        strokeWidth: 2))));
-                                  }
-                                  return _ManualTracePreview(
-                                    uri: sourceUri,
-                                    imageSize:
-                                        snapshot.data ?? const Size(1, 1),
-                                    points: points,
-                                    onPointStart: (p) =>
-                                        setState(() => points.add(p)),
-                                    onPointAppend: (p) {
-                                      if (points.isEmpty) {
-                                        setState(() => points.add(p));
-                                      } else {
-                                        final last = points.last;
-                                        final dist = (last - p).distance;
-                                        if (dist > 0.008)
-                                          setState(() => points.add(p));
-                                      }
-                                    },
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              child: Column(children: [
-                                sectionCard(
-                                    child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                      Text(tr('sticker.traceHint'),
-                                          style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w700)),
-                                      const SizedBox(height: 8),
-                                      Text(tr('sticker.traceSteps'),
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              color: kMuted,
-                                              height: 1.5)),
-                                      const SizedBox(height: 12),
-                                      Wrap(
-                                          spacing: 8,
-                                          runSpacing: 8,
-                                          children: [
-                                            OutlinedButton.icon(
-                                                onPressed: points.isEmpty
-                                                    ? null
-                                                    : () => setState(() {
-                                                          if (points.isNotEmpty)
-                                                            points.removeLast();
-                                                        }),
-                                                icon: const Icon(
-                                                    Icons.undo_rounded),
-                                                label: Text(
-                                                    tr('sticker.undoPoint'))),
-                                            OutlinedButton.icon(
-                                                onPressed: points.isEmpty
-                                                    ? null
-                                                    : () => setState(
-                                                        () => points.clear()),
-                                                icon: const Icon(
-                                                    Icons.layers_clear_rounded),
-                                                label: Text(
-                                                    tr('sticker.clearRedraw'))),
-                                          ]),
-                                    ])),
-                              ]),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.icon(
-                                onPressed: () async {
-                                  if (points.length < 3) {
-                                    showNativeSnack(
-                                        context, tr('sticker.needMinPoints'));
-                                    return;
-                                  }
-                                  final out = await saveTracedStickerImage(
-                                      sourceUri, points);
-                                  if (context.mounted)
-                                    Navigator.pop(context, out);
-                                },
-                                icon: const Icon(Icons.auto_fix_high_rounded),
-                                label: Text(tr('sticker.generateAndAdjust')),
-                              ),
-                            ),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  )));
-        },
-      );
-    },
-  );
-  return result;
-}
-
-Future<String?> createManualTraceStickerFromPicker(BuildContext context) async {
-  final result = await NativeBridge.pickImageResult();
-  if (!context.mounted) return null;
-  if (showNativeBridgeFailure(context, result)) return null;
-  final uri = result.value;
-  if (result.isCancelled || uri == null || uri.trim().isEmpty) return null;
-  final traced = await editManualTraceSticker(context, uri);
-  if (traced == null || traced.trim().isEmpty || !context.mounted)
-    return traced;
-  return adjustStickerCover(context, traced);
+      close: true,
+    );
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawImage(
+      image,
+      Offset(-minX, -minY),
+      Paint()..filterQuality = FilterQuality.high,
+    );
+    canvas.restore();
+    final bytes = await _encodeCoverPicture(
+      recorder.endRecording(),
+      outW,
+      outH,
+    );
+    return await _writeIconPng(sourceUri, 'manual_trace_sticker', bytes);
+  } finally {
+    image.dispose();
+  }
 }
 
 Future<void> restoreJsonFromText(BuildContext context, String? text) async {
@@ -3781,26 +2922,37 @@ Future<void> restoreJsonFromText(BuildContext context, String? text) async {
     return;
   }
   final store = context.store;
-  final ok = await store.restoreFromJson(
+  final outcome = await store.restoreFromJsonResult(
     text,
     createPreRestoreSnapshot: true,
     preRestoreLabel: tlf('恢复前快照 {date}', {'date': dateStamp()}),
   );
   if (!context.mounted) return;
-  if (ok) {
+  if (outcome == RestoreOutcome.success) {
     successHaptic();
     if (Navigator.canPop(context)) Navigator.pop(context);
     showNativeSnack(context, tr('restore.nativeSuccess'));
   } else {
     warningHaptic();
-    showNativeSnack(context, tr('restore.invalidJson'));
+    final message = switch (outcome) {
+      RestoreOutcome.dataChanged => 'store.dataChangedDuringRestore',
+      RestoreOutcome.invalidData => 'restore.invalidJson',
+      _ => 'restore.failed',
+    };
+    showNativeSnack(context, tr(message));
   }
 }
 
 Future<void> restoreDataArchiveFromPicker(BuildContext context) async {
   final store = context.store;
   final importResult = await NativeBridge.importDataArchiveResult();
-  if (!context.mounted) return;
+  if (!context.mounted) {
+    final stagingId = importResult.value?['stagingId']?.toString() ?? '';
+    if (stagingId.trim().isNotEmpty) {
+      await NativeBridge.discardDataArchive(stagingId);
+    }
+    return;
+  }
   if (showNativeBridgeFailure(context, importResult)) return;
   final payload = importResult.value ?? <String, dynamic>{};
   if (payload.isEmpty) {
@@ -3819,7 +2971,9 @@ Future<void> restoreDataArchiveFromPicker(BuildContext context) async {
     warningHaptic();
     if (context.mounted)
       showNativeSnack(
-          context, message.isEmpty ? tr('restore.zipReadFailed') : message);
+        context,
+        message.isEmpty ? tr('restore.zipReadFailed') : message,
+      );
     return;
   }
   if (stagingId.trim().isEmpty) {
@@ -3857,13 +3011,15 @@ Future<void> restoreDataArchiveFromPicker(BuildContext context) async {
     return 0;
   }
 
-  final mediaCount =
-      payload['mediaCount'] is num ? (payload['mediaCount'] as num).toInt() : 0;
+  final mediaCount = payload['mediaCount'] is num
+      ? (payload['mediaCount'] as num).toInt()
+      : 0;
   final sqliteCount = payload['sqliteCount'] is num
       ? (payload['sqliteCount'] as num).toInt()
       : 0;
-  final entryCount =
-      payload['entryCount'] is num ? (payload['entryCount'] as num).toInt() : 0;
+  final entryCount = payload['entryCount'] is num
+      ? (payload['entryCount'] as num).toInt()
+      : 0;
   final assetCount = countList('assets');
   final wishCount = countList('wishes');
   final categoryCount = countList('categories');
@@ -3875,23 +3031,28 @@ Future<void> restoreDataArchiveFromPicker(BuildContext context) async {
   }
   final confirmed = await showDialog<bool>(
     context: context,
+    animationStyle: _valoraDialogAnimationStyle(context),
     builder: (dialogContext) => AlertDialog(
       title: Text(tr('restore.confirmTitle')),
-      content: Text(tr('restore.confirmContent')
-          .replaceAll('{assets}', '$assetCount')
-          .replaceAll('{wishes}', '$wishCount')
-          .replaceAll('{categories}', '$categoryCount')
-          .replaceAll('{tags}', '$tagCount')
-          .replaceAll('{media}', '$mediaCount')
-          .replaceAll('{entries}', '$entryCount')
-          .replaceAll('{sqlite}', '$sqliteCount')),
+      content: Text(
+        tr('restore.confirmContent')
+            .replaceAll('{assets}', '$assetCount')
+            .replaceAll('{wishes}', '$wishCount')
+            .replaceAll('{categories}', '$categoryCount')
+            .replaceAll('{tags}', '$tagCount')
+            .replaceAll('{media}', '$mediaCount')
+            .replaceAll('{entries}', '$entryCount')
+            .replaceAll('{sqlite}', '$sqliteCount'),
+      ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(tr('common.cancel'))),
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(tr('common.cancel')),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('restore.confirm'))),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(tr('restore.confirm')),
+        ),
       ],
     ),
   );
@@ -3900,24 +3061,20 @@ Future<void> restoreDataArchiveFromPicker(BuildContext context) async {
     return;
   }
 
-  try {
-    await store.createSnapshot('${tr('restore.autoSnapshot')} ${dateStamp()}');
-  } catch (_) {
-    await discardStaging();
-    warningHaptic();
-    if (context.mounted) showNativeSnack(context, tr('restore.zipJsonFailed'));
+  final restoreBaseline = store._captureRestoreBaseline();
+  final commitResult = await NativeBridge.commitDataArchiveResult(stagingId);
+  if (!commitResult.isSuccess) {
+    if (context.mounted) showNativeBridgeFailure(context, commitResult);
     return;
   }
-
-  final commitResult = await NativeBridge.commitDataArchiveResult(stagingId);
-  if (!context.mounted) return;
-  if (showNativeBridgeFailure(context, commitResult)) return;
   final committed = commitResult.value ?? <String, dynamic>{};
   if (committed['ok'] != true) {
     warningHaptic();
     if (context.mounted) {
-      showNativeSnack(context,
-          (committed['message'] ?? tr('restore.zipReadFailed')).toString());
+      showNativeSnack(
+        context,
+        (committed['message'] ?? tr('restore.zipReadFailed')).toString(),
+      );
     }
     return;
   }
@@ -3925,15 +3082,29 @@ Future<void> restoreDataArchiveFromPicker(BuildContext context) async {
   final committedPath = (committed['jsonPath'] ?? '').toString();
   if (committedJson.trim().isEmpty && committedPath.trim().isNotEmpty) {
     try {
-      committedJson =
-          await File(filePathFromUriText(committedPath)).readAsString();
+      committedJson = await File(filePathFromUriText(committedPath))
+          .readAsString();
     } catch (_) {
       committedJson =
           await NativeBridge.readPrivateTextFile(committedPath) ?? '';
     }
   }
-  final restored = committedJson.trim().isNotEmpty &&
-      await store.restoreFromJson(committedJson);
+  if (!store._sameRestoreBaseline(restoreBaseline, store.exportMap())) {
+    await NativeBridge.rollbackDataArchiveResult(stagingId);
+    if (context.mounted) {
+      warningHaptic();
+      showNativeSnack(context, tr('store.dataChangedDuringRestore'));
+    }
+    return;
+  }
+  final outcome = committedJson.trim().isEmpty
+      ? RestoreOutcome.failed
+      : await store.restoreFromJsonResult(
+          committedJson,
+          createPreRestoreSnapshot: true,
+          preRestoreLabel: '${tr('restore.autoSnapshot')} ${dateStamp()}',
+        );
+  final restored = outcome == RestoreOutcome.success;
   if (!restored) {
     await NativeBridge.rollbackDataArchiveResult(stagingId);
   } else {
@@ -3943,377 +3114,129 @@ Future<void> restoreDataArchiveFromPicker(BuildContext context) async {
   if (restored) {
     successHaptic();
     if (Navigator.canPop(context)) Navigator.pop(context);
-    showNativeSnack(context,
-        '${tr('restore.zipSuccess').replaceAll('{a}', '$assetCount').replaceAll('{m}', '$mediaCount')}');
+    showNativeSnack(
+      context,
+      '${tr('restore.zipSuccess').replaceAll('{a}', '$assetCount').replaceAll('{m}', '$mediaCount')}',
+    );
   } else {
     warningHaptic();
-    showNativeSnack(context, tr('restore.zipJsonFailed'));
+    showNativeSnack(
+      context,
+      tr(
+        outcome == RestoreOutcome.dataChanged
+            ? 'store.dataChangedDuringRestore'
+            : 'restore.zipJsonFailed',
+      ),
+    );
   }
-}
-
-class NativeFeaturePanel extends StatelessWidget {
-  const NativeFeaturePanel({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.store;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SettingsSection(title: tr('native.capabilities'), children: [
-        SettingRow(
-          icon: Icons.touch_app_rounded,
-          iconBg: const Color(0xFFBDEB7E),
-          label: tr('native.hapticTest'),
-          description: tr('native.hapticTestDesc'),
-          trailing: const ValuePill('A'),
-          onTap: () {
-            successHaptic();
-            showNativeSnack(context, tr('native.hapticTriggered'));
-          },
-        ),
-        SettingRow(
-          icon: Icons.image_search_rounded,
-          iconBg: const Color(0xFFC8EBFF),
-          label: tr('native.mediaAccess'),
-          description: tr('native.mediaAccessDesc'),
-          trailing: const ValuePill('E'),
-          onTap: () => showNativeMediaSheet(context),
-        ),
-        SettingRow(
-          icon: Icons.notifications_active_rounded,
-          iconBg: const Color(0xFFFFDC65),
-          label: tr('native.notifications'),
-          description: tr('native.notificationsDesc'),
-          trailing: const ValuePill('C/G'),
-          onTap: () => showNativeAutomationSheet(context),
-        ),
-        SettingRow(
-          icon: Icons.widgets_rounded,
-          iconBg: const Color(0xFF98E0FF),
-          label: tr('native.widgetRefresh'),
-          description: tr('native.widgetRefreshDesc'),
-          trailing: const ValuePill('D'),
-          onTap: () async {
-            final result = await NativeBridge.updateHomeWidgetResult(
-              assetCount: store.assets.length,
-              wishCount: store.wishes.where((w) => !w.archived).length,
-              totalAssetValue: store.getTotalAssetValue(),
-              averageDailyCost: store.getAverageDailyCost(),
-              currency: store.settings.currencyUnit,
-            );
-            if (!context.mounted) return;
-            if (showNativeBridgeFailure(context, result)) return;
-            showNativeSnack(context, tr('native.widgetRefreshed'));
-          },
-        ),
-        SettingRow(
-          icon: Icons.content_paste_search_rounded,
-          iconBg: const Color(0xFFA78BFA),
-          label: tr('native.clipboard'),
-          description: tr('native.clipboardDesc'),
-          trailing: ValuePill(tr('native.clipboardPill')),
-          onTap: () => showClipboardImportSheet(context),
-        ),
-        SettingRow(
-          icon: Icons.share_rounded,
-          iconBg: const Color(0xFFFFB5A6),
-          label: tr('native.share'),
-          description: tr('native.shareDesc'),
-          trailing: const ValuePill('G'),
-          onTap: () => showNativeSystemSheet(context),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      SettingsSection(title: tr('native.backup'), children: [
-        SettingRow(
-          icon: Icons.file_upload_rounded,
-          iconBg: const Color(0xFF8FD0F6),
-          label: tr('native.exportJson'),
-          description: tr('native.exportJsonDesc'),
-          trailing: const ValuePill('F'),
-          onTap: () async {
-            final result = await NativeBridge.exportTextFileResult(
-                fileName: 'zhipu_backup_${dateStamp()}.json',
-                text: store.exportJson(),
-                mimeType: 'application/json');
-            if (!context.mounted) return;
-            if (showNativeBridgeFailure(context, result)) return;
-            showNativeSnack(
-                context,
-                result.isCancelled || result.value == null
-                    ? tr('common.exportCancelled')
-                    : tr('common.exportedToFile'));
-          },
-        ),
-        SettingRow(
-          icon: Icons.archive_rounded,
-          iconBg: const Color(0xFFBDEB7E),
-          label: tr('native.restoreZip'),
-          description: tr('native.restoreZipDesc'),
-          trailing: const ValuePill('ZIP'),
-          onTap: () async => restoreDataArchiveFromPicker(context),
-        ),
-        SettingRow(
-          icon: Icons.file_download_rounded,
-          iconBg: const Color(0xFFBDEB7E),
-          label: tr('native.restoreJson'),
-          description: tr('native.restoreJsonDesc'),
-          trailing: const ValuePill('JSON'),
-          onTap: () async {
-            final result = await NativeBridge.importTextFileResult(
-                mimeType: 'application/json');
-            if (!context.mounted) return;
-            if (showNativeBridgeFailure(context, result)) return;
-            await restoreJsonFromText(context, result.value);
-          },
-        ),
-        SettingRow(
-          icon: Icons.table_chart_rounded,
-          iconBg: const Color(0xFFC8EBFF),
-          label: tr('native.exportCsv'),
-          description: tr('native.exportCsvDesc'),
-          trailing: const ValuePill('CSV'),
-          onTap: () async {
-            final result = await NativeBridge.exportTextFileResult(
-                fileName: 'valora_assets_${dateStamp()}.csv',
-                text: buildAssetsCsv(store),
-                mimeType: 'text/csv');
-            if (!context.mounted) return;
-            if (showNativeBridgeFailure(context, result)) return;
-            showNativeSnack(
-                context,
-                result.isCancelled || result.value == null
-                    ? tr('common.exportCancelled')
-                    : tr('common.csvExported'));
-          },
-        ),
-        SettingRow(
-          icon: Icons.description_rounded,
-          iconBg: const Color(0xFF7CC6F2),
-          label: tr('native.exportMd'),
-          description: tr('native.exportMdDesc'),
-          trailing: const ValuePill('MD'),
-          onTap: () async => showReportExportSheet(context),
-        ),
-      ]),
-    ]);
-  }
-}
-
-void showNativeMediaSheet(BuildContext context) {
-  appSheet(context,
-      title: tr('media.title'),
-      subtitle: tr('media.subtitle'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FilledButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.pickImageResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              showNativeSnack(
-                  context,
-                  result.isCancelled || result.value == null
-                      ? tr('media.noImage')
-                      : '${tr('media.savedCover')}${result.value}');
-            },
-            icon: const Icon(Icons.photo_library_rounded),
-            label: Text(tr('media.openGallery'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.capturePhotoResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              showNativeSnack(
-                  context,
-                  result.isCancelled || result.value == null
-                      ? tr('media.photoCancelled')
-                      : '${tr('media.photoSaved')}${result.value}');
-            },
-            icon: const Icon(Icons.photo_camera_rounded),
-            label: Text(tr('media.takePhoto'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result =
-                  await NativeBridge.cutoutImageFromPickerDetailedResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              final payload = result.value ?? <String, dynamic>{};
-              final uri = context.mounted
-                  ? await chooseStickerCandidate(context, payload)
-                  : null;
-              if (context.mounted)
-                showNativeSnack(
-                    context,
-                    uri == null
-                        ? tr('media.noSticker')
-                        : '${tr('media.stickerSelected')}$uri');
-            },
-            icon: const Icon(Icons.auto_fix_high_rounded),
-            label: Text(tr('media.testSticker'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.scanBarcodeFromImageResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              final data = nativeJsonMap(result.value);
-              showNativeSnack(
-                  context,
-                  data['found'] == true
-                      ? "${tr('media.barcodeFound')}${data['rawValue']}"
-                      : tr('media.barcodeNotFound'));
-            },
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: Text(tr('media.scanBarcode'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result =
-                  await NativeBridge.recognizeReceiptFromImageResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              final data = nativeJsonMap(result.value);
-              final price = data['priceCandidate']?.toString() ?? '';
-              showNativeSnack(
-                  context,
-                  price.isEmpty
-                      ? tr('media.ocrNoPrice')
-                      : '${tr('media.ocrPrice')}$price');
-            },
-            icon: const Icon(Icons.receipt_long_rounded),
-            label: Text(tr('media.ocrReceipt'))),
-        const SizedBox(height: 10),
-        Text(tr('media.ocrHint'),
-            style: TextStyle(color: kMuted, fontSize: 12, height: 1.45)),
-      ]));
-}
-
-void showNativeAutomationSheet(BuildContext context) {
-  appSheet(context,
-      title: tr('auto.title'),
-      subtitle: tr('auto.subtitle'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FilledButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.scheduleNotificationResult(
-                  title: tr('auto.notifTitle'),
-                  text: tr('auto.notifBody'),
-                  delayMillis: 60000);
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              showNativeSnack(
-                  context,
-                  result.value == true
-                      ? tr('auto.testScheduled')
-                      : tr('auto.testFailed'));
-            },
-            icon: const Icon(Icons.alarm_rounded),
-            label: Text(tr('auto.testReminder'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.createShortcutsResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              showNativeSnack(
-                  context,
-                  result.value == true
-                      ? tr('auto.shortcutCreated')
-                      : tr('auto.shortcutFailed'));
-            },
-            icon: const Icon(Icons.add_to_home_screen_rounded),
-            label: Text(tr('auto.createShortcut'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result =
-                  await NativeBridge.requestNotificationPermissionResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              showNativeSnack(
-                  context,
-                  result.value == true
-                      ? tr('auto.permRequested')
-                      : tr('auto.permNotNeeded'));
-            },
-            icon: const Icon(Icons.verified_rounded),
-            label: Text(tr('auto.requestPerm'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result =
-                  await NativeBridge.openNotificationSettingsResult();
-              if (context.mounted) showNativeBridgeFailure(context, result);
-            },
-            icon: const Icon(Icons.settings_rounded),
-            label: Text(tr('auto.openNotifSettings'))),
-      ]));
 }
 
 void showClipboardImportSheet(BuildContext context) {
-  appSheet(context,
-      title: tr('clipboard.title'),
-      subtitle: tr('clipboard.subtitle'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  appSheet(
+    context,
+    title: tr('clipboard.title'),
+    subtitle: tr('clipboard.subtitle'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         FilledButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.readClipboardResult();
+          onPressed: () async {
+            final result = await NativeBridge.readClipboardResult();
+            if (!context.mounted) return;
+            if (showNativeBridgeFailure(context, result)) return;
+            final text = result.value;
+            if (result.isCancelled || text == null || text.trim().isEmpty) {
+              showNativeSnack(context, tr('clipboard.empty'));
+              return;
+            }
+            if (text.trimLeft().startsWith('{')) {
+              if (context.mounted) await restoreJsonFromText(context, text);
+            } else {
               if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              final text = result.value;
-              if (result.isCancelled || text == null || text.trim().isEmpty) {
-                showNativeSnack(context, tr('clipboard.empty'));
-                return;
-              }
-              if (text.trimLeft().startsWith('{')) {
-                if (context.mounted) await restoreJsonFromText(context, text);
-              } else {
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                Navigator.of(context).push(softRoute(ComposePage(
+              Navigator.pop(context);
+              Navigator.of(context).push(
+                softRoute(
+                  ComposePage(
                     initialTab: ComposeTab.asset,
-                    initialName: text.trim().split('\n').first.take(24))));
-              }
-            },
-            icon: const Icon(Icons.content_paste_go_rounded),
-            label: Text(tr('clipboard.read'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.writeClipboardResult(
-                  context.store.exportJson());
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              showNativeSnack(context, tr('clipboard.copied'));
-            },
-            icon: const Icon(Icons.copy_all_rounded),
-            label: Text(tr('clipboard.copyJson'))),
-      ]));
+                    initialName: text.trim().split('\n').first.take(24),
+                  ),
+                ),
+              );
+            }
+          },
+          icon: const Icon(Icons.content_paste_go_rounded),
+          label: Text(tr('clipboard.read')),
+        ),
+      ],
+    ),
+  );
 }
 
 List<String> collectLocalMediaPaths(AppStore store) {
-  final values = <String>[
-    ...store.assets.map((a) => a.iconValue),
-    ...store.wishes.map((w) => w.iconValue),
-  ];
   final paths = <String>{};
-  for (final value in values) {
+  void addValue(Object? value) {
+    if (value is! String) return;
     final v = value.trim();
-    if (v.isEmpty || !isValoraImageIcon(v)) continue;
-    final path = filePathFromUriText(v);
-    if (path.startsWith('/')) paths.add(path);
+    if (v.isEmpty || !isValoraImageIcon(v)) return;
+    final path = v.startsWith('file://') ? Uri.tryParse(v)?.path : v;
+    if (path != null && path.startsWith('/')) paths.add(v);
+  }
+
+  void collectSnapshot(String raw, int depth) {
+    if (depth >= 16) return;
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return;
+    }
+    if (decoded is! Map) return;
+    for (final collection in ['assets', 'wishes']) {
+      final records = decoded[collection];
+      if (records is! List) continue;
+      for (final record in records) {
+        if (record is Map) addValue(record['iconValue'] ?? record['emoji']);
+      }
+    }
+    final nested = decoded['snapshots'];
+    if (nested is List) {
+      for (final record in nested) {
+        if (record is Map && record['payload'] is String) {
+          collectSnapshot(record['payload'] as String, depth + 1);
+        }
+      }
+    }
+  }
+
+  for (final asset in store.assets) {
+    addValue(asset.iconValue);
+  }
+  for (final wish in store.wishes) {
+    addValue(wish.iconValue);
+  }
+  for (final snapshot in store.snapshots) {
+    collectSnapshot(snapshot.payload, 0);
   }
   return paths.toList();
 }
 
+String? checkedBackupJson(BuildContext context, AppStore store) {
+  if (store.hasUnsafeSnapshots) {
+    showNativeSnack(context, tr('store.unsafeSnapshotBackup'));
+    return null;
+  }
+  return store.exportBackupJson();
+}
+
 Future<void> shareCompleteDataArchive(BuildContext context) async {
   final store = context.store;
+  final json = checkedBackupJson(context, store);
+  if (json == null) return;
   final mediaPaths = collectLocalMediaPaths(store);
   final result = await NativeBridge.shareDataArchiveResult(
     title: tr('archive.title'),
     fileName: 'zhipu_complete_backup_${dateStamp()}.zip',
-    json: store.exportJson(),
+    json: json,
     csv: buildAssetsCsv(store),
     markdown: buildMarkdownReport(store),
     mediaPaths: mediaPaths,
@@ -4321,84 +3244,51 @@ Future<void> shareCompleteDataArchive(BuildContext context) async {
   if (!context.mounted) return;
   if (showNativeBridgeFailure(context, result)) return;
   showNativeSnack(
-      context,
-      mediaPaths.isEmpty
-          ? tr('archive.generated')
-          : '${tr('archive.generatedWithMedia').replaceAll('{n}', '${mediaPaths.length}')}');
-}
-
-void showNativeSystemSheet(BuildContext context) {
-  final store = context.store;
-  appSheet(context,
-      title: tr('system.title'),
-      subtitle: tr('system.subtitle'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FilledButton.icon(
-            onPressed: () async => shareCompleteDataArchive(context),
-            icon: const Icon(Icons.archive_rounded),
-            label: Text(tr('system.shareArchive'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async => restoreDataArchiveFromPicker(context),
-            icon: const Icon(Icons.unarchive_rounded),
-            label: Text(tr('system.restoreArchive'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async => NativeBridge.shareText(
-                title: tr('system.shareSummary'),
-                text: buildMarkdownReport(store)),
-            icon: const Icon(Icons.ios_share_rounded),
-            label: Text(tr('system.shareText'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.getInitialIntentInfoResult();
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              final info = result.value;
-              showNativeSnack(
-                  context,
-                  info == null || info.isEmpty
-                      ? tr('system.noShareData')
-                      : info);
-            },
-            icon: const Icon(Icons.call_received_rounded),
-            label: Text(tr('system.readIntent'))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: () async => NativeBridge.openAppSettings(),
-            icon: const Icon(Icons.app_settings_alt_rounded),
-            label: Text(tr('system.openAppSettings'))),
-      ]));
+    context,
+    mediaPaths.isEmpty
+        ? tr('archive.generated')
+        : '${tr('archive.generatedWithMedia').replaceAll('{n}', '${mediaPaths.length}')}',
+  );
 }
 
 void showReportExportSheet(BuildContext context) {
   final report = buildMarkdownReport(context.store);
-  appSheet(context,
-      title: tr('report.exportTitle'),
-      subtitle: tr('report.exportSubtitle'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  appSheet(
+    context,
+    title: tr('report.exportTitle'),
+    subtitle: tr('report.exportSubtitle'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         FilledButton.icon(
-            onPressed: () async {
-              final result = await NativeBridge.exportTextFileResult(
-                  fileName: 'valora_report_${dateStamp()}.md',
-                  text: report,
-                  mimeType: 'text/markdown');
-              if (!context.mounted) return;
-              if (showNativeBridgeFailure(context, result)) return;
-              showNativeSnack(
-                  context,
-                  result.isCancelled || result.value == null
-                      ? tr('common.exportCancelled')
-                      : tr('report.exported'));
-            },
-            icon: const Icon(Icons.save_alt_rounded),
-            label: Text(tr('report.saveFile'))),
+          onPressed: () async {
+            final result = await NativeBridge.exportTextFileResult(
+              fileName: 'valora_report_${dateStamp()}.md',
+              text: report,
+              mimeType: 'text/markdown',
+            );
+            if (!context.mounted) return;
+            if (showNativeBridgeFailure(context, result)) return;
+            showNativeSnack(
+              context,
+              result.isCancelled || result.value == null
+                  ? tr('common.exportCancelled')
+                  : tr('report.exported'),
+            );
+          },
+          icon: const Icon(Icons.save_alt_rounded),
+          label: Text(tr('report.saveFile')),
+        ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-            onPressed: () async => NativeBridge.shareText(
-                title: tr('report.shareTitle'), text: report),
-            icon: const Icon(Icons.share_rounded),
-            label: Text(tr('report.shareVia'))),
-      ]));
+          onPressed: () async => NativeBridge.shareText(
+            title: tr('report.shareTitle'),
+            text: report,
+          ),
+          icon: const Icon(Icons.share_rounded),
+          label: Text(tr('report.shareVia')),
+        ),
+      ],
+    ),
+  );
 }

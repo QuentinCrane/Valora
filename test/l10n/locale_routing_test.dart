@@ -26,8 +26,10 @@ void main() {
     expect(zhTw.scriptCode, 'Hant');
     expect(tr('language.zhHant'), '繁體中文');
 
-    final english =
-        resolveAppLocale(const Locale('en', 'US'), _supportedLocales);
+    final english = resolveAppLocale(
+      const Locale('en', 'US'),
+      _supportedLocales,
+    );
     expect(english.languageCode, 'en');
     expect(tr('app.name'), 'Valora');
     expect(tr('language.zhHans'), 'Simplified Chinese');
@@ -66,53 +68,62 @@ void main() {
     expect(english.message_time_day, isNotEmpty);
   });
 
-  test('date and user-configured currency formatting stay stable by locale',
-      () {
-    final settings = AppSettings(
-      currencyUnit: '¥',
-      decimalPlaces: 2,
-      useThousandsSeparator: true,
-    );
-    for (final locale in _supportedLocales) {
-      setActiveLocale(locale);
-      expect(dateText(DateTime(2026, 8, 13)), '2026-08-13');
-      expect(money(1234567.8, settings), '¥1,234,567.80');
-      expect(tr('time.day'), isNotEmpty);
-    }
-  });
+  test(
+    'date and user-configured currency formatting stay stable by locale',
+    () {
+      final settings = AppSettings(
+        currencyUnit: '¥',
+        decimalPlaces: 2,
+        useThousandsSeparator: true,
+      );
+      for (final locale in _supportedLocales) {
+        setActiveLocale(locale);
+        expect(dateText(DateTime(2026, 8, 13)), '2026-08-13');
+        expect(money(1234567.8, settings), '¥1,234,567.80');
+        expect(tr('time.day'), isNotEmpty);
+      }
+    },
+  );
 
   testWidgets('three-language selector fits a 320dp width', (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 200);
+    tester.view.physicalSize = const Size(320, 640);
     addTearDown(tester.view.reset);
 
+    final store = AppStore();
+    store.settings = store.settings.copyWith(
+      language: AppLanguageSetting.zhHans,
+      motionMode: MotionMode.off,
+    );
     await tester.pumpWidget(
       AppScope(
-        store: AppStore(),
-        child: MaterialApp(
-          home: Scaffold(
-            body: Align(
-              alignment: Alignment.topRight,
-              child: MiniChoiceBar<AppLanguageSetting>(
-                value: AppLanguageSetting.zhHans,
-                values: AppLanguageSetting.values,
-                labelOf: (value) => value.label,
-                onChanged: (_) {},
-              ),
-            ),
-          ),
-        ),
+        store: store,
+        child: MaterialApp(home: const Scaffold(body: SettingsHomePage())),
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('settings.appearanceInteraction')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('settings.language')));
+    await tester.pumpAndSettle();
 
+    final options = find.byType(PopupMenuItem<AppLanguageSetting>);
+    expect(options, findsNWidgets(AppLanguageSetting.values.length));
+    for (final element in options.evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(320));
+    }
+
+    await tester.tap(
+      find.widgetWithText(
+        PopupMenuItem<AppLanguageSetting>,
+        AppLanguageSetting.zhHant.label,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(store.settings.language, AppLanguageSetting.zhHant);
+    expect(options, findsNothing);
     expect(tester.takeException(), isNull);
-    final selector = find.byWidgetPredicate(
-      (widget) => widget is MiniChoiceBar<AppLanguageSetting>,
-    );
-    expect(
-      tester.getSize(selector).width,
-      lessThanOrEqualTo(320),
-    );
   });
 }

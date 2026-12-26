@@ -78,21 +78,7 @@ flutter run -d <device-id>
 
 ## 构建 APK
 
-Debug APK：
-
-```bash
-flutter clean
-flutter pub get
-dart format .
-flutter analyze
-flutter build apk --debug
-```
-
-输出位置：
-
-```text
-build/app/outputs/flutter-apk/app-debug.apk
-```
+调试包的验证命令和输出路径见[日常 Debug 验证](BUILD_PROCESS.md#日常-debug-验证)。
 
 Release APK：
 
@@ -205,13 +191,7 @@ flutter build apk --debug --no-pub
 dart run tooling/check_supply_chain.dart
 ```
 
-如果 Android 构建壳或 Gradle Wrapper 缺失，构建脚本会停止而不会覆盖本地原生修改。在 Git 检出中运行以下命令恢复受版本控制的 Android 文件：
-
-```bash
-git restore --source=HEAD --worktree -- android
-```
-
-如果当前目录不是 Git 检出，请从干净的仓库副本恢复 `android/` 目录后再构建。
+如果脚本报告 Android 构建文件缺失，先用 `git status -- android` 检查本地改动，再从同一版本的仓库副本补齐缺失文件。
 
 ## 开源前技术检查
 

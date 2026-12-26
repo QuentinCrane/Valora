@@ -27,11 +27,11 @@ class ValoraBenchmarkSummary {
   }
 
   Map<String, dynamic> toMap() => {
-        'count': count,
-        'p50': p50,
-        'p95': p95,
-        'max': max,
-      };
+    'count': count,
+    'p50': p50,
+    'p95': p95,
+    'max': max,
+  };
 }
 
 class ValoraBenchmarkRecord {
@@ -48,11 +48,11 @@ class ValoraBenchmarkRecord {
   });
 
   Map<String, dynamic> toMap() => {
-        'scenario': scenario,
-        'dataset': dataset,
-        'metrics': metrics.map((key, value) => MapEntry(key, value.toMap())),
-        'counters': counters,
-      };
+    'scenario': scenario,
+    'dataset': dataset,
+    'metrics': metrics.map((key, value) => MapEntry(key, value.toMap())),
+    'counters': counters,
+  };
 }
 
 double _percentile(List<double> sorted, double ratio) {

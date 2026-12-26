@@ -19,8 +19,9 @@ void main() {
     expect(valoraWindowClassForWidth(840), ValoraWindowClass.expanded);
   });
 
-  testWidgets('page sections remain bounded at phone and tablet widths',
-      (tester) async {
+  testWidgets('page sections remain bounded at phone and tablet widths', (
+    tester,
+  ) async {
     for (final width in [320.0, 390.0, 600.0, 840.0]) {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 800);
@@ -31,10 +32,12 @@ void main() {
             body: SliverPageFrame(
               sections: [
                 (_) => Text(tr('analytics.title')),
-                (_) => GridWrap(children: const [
-                      DetailCell(label: '资产总值', value: '¥123,456.78'),
-                      DetailCell(label: '平均日均成本', value: '¥1,234.56'),
-                    ]),
+                (_) => GridWrap(
+                  children: const [
+                    DetailCell(label: '资产总值', value: '¥123,456.78'),
+                    DetailCell(label: '平均日均成本', value: '¥1,234.56'),
+                  ],
+                ),
               ],
             ),
           ),
@@ -62,10 +65,12 @@ void main() {
             body: ListView(
               padding: EdgeInsets.zero,
               children: const [
-                GridWrap(children: [
-                  DetailCell(label: '当前资产总价值', value: '¥1,234,567.89'),
-                  DetailCell(label: '平均每日成本', value: '¥12,345.67'),
-                ]),
+                GridWrap(
+                  children: [
+                    DetailCell(label: '当前资产总价值', value: '¥1,234,567.89'),
+                    DetailCell(label: '平均每日成本', value: '¥12,345.67'),
+                  ],
+                ),
               ],
             ),
           ),
@@ -79,13 +84,15 @@ void main() {
     expect(
       tester.getTopLeft(find.byType(DetailCell).last).dy,
       greaterThanOrEqualTo(
-          tester.getBottomLeft(find.byType(DetailCell).first).dy),
+        tester.getBottomLeft(find.byType(DetailCell).first).dy,
+      ),
     );
     addTearDown(tester.view.reset);
   });
 
-  testWidgets('Dock exposes four selectable navigation targets',
-      (tester) async {
+  testWidgets('Dock exposes four selectable navigation targets', (
+    tester,
+  ) async {
     setActiveLocale(
       const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
     );
@@ -118,8 +125,10 @@ void main() {
       tr('dock.settings'),
     ]) {
       expect(find.bySemanticsLabel(label), findsOneWidget);
-      expect(tester.getSize(find.bySemanticsLabel(label)).height,
-          greaterThanOrEqualTo(kValoraMinimumTouchTarget));
+      expect(
+        tester.getSize(find.bySemanticsLabel(label)).height,
+        greaterThanOrEqualTo(kValoraMinimumTouchTarget),
+      );
     }
     semantics.dispose();
     addTearDown(tester.view.reset);
