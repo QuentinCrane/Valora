@@ -21,4 +21,4 @@ Please pay extra attention to changes touching:
 
 ## Supported Versions
 
-The current source version is `0.81.2+86`. Until a matching public release tag is published, security fixes target the latest `main` branch. Check published artifacts against the release manifest and GitHub attestation.
+The current source version is `0.81.3+89`. Until a matching public release tag is published, security fixes target the latest `main` branch. Check published artifacts against the release manifest and GitHub attestation.

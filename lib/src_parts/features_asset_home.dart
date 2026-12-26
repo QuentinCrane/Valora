@@ -2074,6 +2074,10 @@ class AssetIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spec = kThreeDIconSpecs[asset.iconValue.trim()];
+    if (spec?.sticker != null) {
+      return RepaintBoundary(child: spec!.stickerImage(size));
+    }
     final c = parseColor(
       (store ?? context.store).categoryById(asset.categoryId)?.color ??
           '#7cc6f2',

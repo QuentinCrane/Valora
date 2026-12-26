@@ -60,7 +60,7 @@ class ValoraPerformanceDataset {
     'storageSchemaVersion': 1,
     'exportSchemaVersion': 3,
     'version': 3,
-    'appVersion': '0.81.2+86',
+    'appVersion': '0.81.3+89',
     'generatedBy': 'valora-performance-benchmark',
     'settings': {
       'onboardingCompleted': true,

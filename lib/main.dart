@@ -49,4 +49,5 @@ part 'src_parts/features_review.dart';
 part 'src_parts/features_onboarding.dart';
 part 'src_parts/features_settings.dart';
 part 'src_parts/features_icon_editor.dart';
+part 'src_parts/icon_catalog.dart';
 part 'src_parts/common_widgets.dart';

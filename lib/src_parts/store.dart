@@ -473,7 +473,7 @@ class SecureCredentialLoadResult {
 
 const int kCurrentStorageSchemaVersion = 1;
 const int kCurrentExportSchemaVersion = 3;
-const String kValoraAppVersion = '0.81.2+86';
+const String kValoraAppVersion = '0.81.3+89';
 
 class PersistedDataException implements Exception {
   final String code;

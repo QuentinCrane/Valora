@@ -1796,12 +1796,77 @@ class Valora3DIconSpec {
     this.c,
     this.label, [
     this.glyph,
-  ]);
+  ]) : sticker = null,
+       english = null;
 
-  String get localizedLabel => tl(label);
+  final String? sticker;
+  final String? english;
+  const Valora3DIconSpec.symbol(
+    this.label,
+    this.english,
+    this.glyph,
+    this.a,
+    this.b,
+    this.c,
+  ) : emoji = '',
+      sticker = null;
+  const Valora3DIconSpec.decal(this.label, this.sticker, this.b)
+    : glyph = null,
+      english = null,
+      emoji = '',
+      a = Colors.white,
+      c = Colors.black;
+
+  Widget stickerImage(double side) => Image.asset(
+    'assets/stickers/$sticker.webp',
+    width: side,
+    height: side,
+    fit: BoxFit.contain,
+    cacheWidth: side <= 54 ? 160 : null,
+    excludeFromSemantics: true,
+  );
+
+  String get localizedLabel {
+    if (english != null && _activeLocale.languageCode == 'en') return english!;
+    final name = sticker;
+    if (name != null && _activeLocale.languageCode == 'en') {
+      return _stickerCatalog[name]!.$2;
+    }
+    return tl(label);
+  }
 }
 
-const Map<String, Valora3DIconSpec> kThreeDIconSpecs = {
+List<String> _stickersIn([String? group]) => [
+  for (final entry in _stickerCatalog.entries)
+    if (group == null || entry.value.$3 == group) 'z3d:decal_${entry.key}',
+];
+
+Valora3DIconSpec _symbolSpec((String, String, String, IconData) row) {
+  final (light, base, ink) = switch (row.$3) {
+    '交通' => (0xffe2f5f1, 0xff92d7c9, 0xff245950),
+    '穿搭' || '生活' => (0xffffece0, 0xffefb999, 0xff783e33),
+    '娱乐' => (0xfff3ebff, 0xffc8b4ee, 0xff57407a),
+    '价值' => (0xfffff4cd, 0xffeccb80, 0xff74501b),
+    _ => (0xffe4f3ff, 0xff9ac8ed, 0xff254f72),
+  };
+  return Valora3DIconSpec.symbol(
+    row.$1,
+    row.$2,
+    row.$4,
+    Color(light),
+    Color(base),
+    Color(ink),
+  );
+}
+
+final Map<String, Valora3DIconSpec> kThreeDIconSpecs = {
+  for (final entry in _extraIcons.entries) entry.key: _symbolSpec(entry.value),
+  for (final entry in _stickerCatalog.entries)
+    'z3d:decal_${entry.key}': Valora3DIconSpec.decal(
+      entry.value.$1,
+      entry.key,
+      const Color(0xffc4d7ec),
+    ),
   'z3d:box': Valora3DIconSpec(
     '📦',
     Color(0xFFFFE2B8),
@@ -2409,7 +2474,7 @@ const Map<String, List<String>> kAlbumIconLibrary = {
   ],
 };
 
-const Map<String, List<String>> kEmojiIconLibrary = {
+const _emojiGroups = <String, List<String>>{
   '全部': [
     '📦',
     '✨',
@@ -2473,7 +2538,6 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '📟',
     '💻',
     '🖥️',
-    '🖥',
     '🖨️',
     '⌨️',
     '🖱️',
@@ -2502,6 +2566,19 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🛰️',
     '💡',
     '🔦',
+    '📠',
+    '🎦',
+    '📼',
+    '🔍',
+    '🔎',
+    '📶',
+    '🪪',
+    '🧮',
+    '🎬',
+    '📽️',
+    '🔊',
+    '📢',
+    '🎤',
   ],
   '电器': [
     '🧊',
@@ -2534,6 +2611,15 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🥄',
     '🔪',
     '🧂',
+    '🧰',
+    '🛠️',
+    '🧲',
+    '⏲️',
+    '⏰',
+    '🕰️',
+    '🛢️',
+    '🌡️',
+    '🪠',
   ],
   '家居': [
     '🏠',
@@ -2563,6 +2649,19 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🧴',
     '🛁',
     '🚿',
+    '🛎️',
+    '🛗',
+    '🧻',
+    '🚽',
+    '🧷',
+    '🧯',
+    '🛒',
+    '🚰',
+    '🏺',
+    '🪣',
+    '🛢️',
+    '🗝️',
+    '🔑',
   ],
   '交通': [
     '🚗',
@@ -2595,6 +2694,27 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🛥️',
     '🧳',
     '🛞',
+    '🚐',
+    '🚘',
+    '🚖',
+    '🚍',
+    '🚃',
+    '🚋',
+    '🚝',
+    '🚞',
+    '🚡',
+    '🚠',
+    '🛺',
+    '🛻',
+    '🛶',
+    '🛳️',
+    '🛩️',
+    '🛸',
+    '🚀',
+    '🚂',
+    '🛟',
+    '⛽',
+    '🚦',
   ],
   '穿搭': [
     '🎒',
@@ -2629,6 +2749,22 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🧣',
     '🧤',
     '🧦',
+    '👘',
+    '🥻',
+    '🩱',
+    '👙',
+    '🩳',
+    '🩲',
+    '👚',
+    '👡',
+    '👢',
+    '🩰',
+    '🎀',
+    '👝',
+    '🛍️',
+    '💄',
+    '💅',
+    '🧴',
   ],
   '娱乐': [
     '🎮',
@@ -2661,6 +2797,21 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🖌️',
     '🪄',
     '🪩',
+    '🎠',
+    '🎡',
+    '🎢',
+    '🎪',
+    '🪀',
+    '🎭',
+    '🎫',
+    '🪁',
+    '🪘',
+    '🎰',
+    '🎼',
+    '🎵',
+    '🎶',
+    '📺',
+    '🎩',
   ],
   '运动': [
     '⚽',
@@ -2691,6 +2842,22 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🎣',
     '🤿',
     '🏹',
+    '⛷️',
+    '🏂',
+    '🪂',
+    '🏄',
+    '🏋️',
+    '🚣',
+    '🏊',
+    '🧗',
+    '🎿',
+    '🥌',
+    '🎳',
+    '🏇',
+    '🏌️',
+    '🚴',
+    '🥇',
+    '🪁',
   ],
   '收藏': [
     '💎',
@@ -2719,6 +2886,20 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '🎫',
     '🖋️',
     '🪶',
+    '🏺',
+    '🧧',
+    '💌',
+    '📜',
+    '🏵️',
+    '🗝️',
+    '🪅',
+    '🏮',
+    '🎐',
+    '🪭',
+    '🏰',
+    '🗽',
+    '🗼',
+    '🪨',
   ],
   '办公': [
     '📚',
@@ -2786,9 +2967,108 @@ const Map<String, List<String>> kEmojiIconLibrary = {
     '☕',
     '🧋',
   ],
+  '工具': [
+    '🔧',
+    '🔨',
+    '⚒️',
+    '🛠️',
+    '⛏️',
+    '🪓',
+    '🪚',
+    '🪛',
+    '🔩',
+    '⚙️',
+    '🗜️',
+    '🧰',
+    '🧲',
+    '🪜',
+    '🪝',
+    '⛓️',
+    '🧵',
+    '🪡',
+    '🧶',
+    '🪢',
+    '🧱',
+    '🔦',
+    '🔐',
+    '🛡️',
+  ],
+  '医疗': [
+    '🩺',
+    '🩻',
+    '🩹',
+    '🩼',
+    '🦽',
+    '🦼',
+    '🦯',
+    '💉',
+    '💊',
+    '🩸',
+    '🧬',
+    '🦷',
+    '🥽',
+    '🧪',
+    '🧫',
+    '🔬',
+    '⚗️',
+    '🌡️',
+    '🧴',
+    '🧼',
+  ],
+  '宠物': [
+    '🐱',
+    '🐶',
+    '🐹',
+    '🐰',
+    '🐢',
+    '🦜',
+    '🐠',
+    '🦎',
+    '🐈',
+    '🐕',
+    '🦮',
+    '🐾',
+    '🦴',
+    '🧶',
+    '🐟',
+    '🦔',
+    '🦆',
+    '🐴',
+  ],
+  '户外': [
+    '⛺',
+    '🏕️',
+    '⛱️',
+    '🧭',
+    '🔭',
+    '🥾',
+    '🗺️',
+    '🪵',
+    '🔥',
+    '🛶',
+    '🏞️',
+    '🏖️',
+    '🏔️',
+    '🏝️',
+    '☂️',
+    '🌂',
+    '🕶️',
+    '🎒',
+    '🥽',
+    '🎣',
+  ],
 };
 
-const Map<String, List<String>> kThreeDIconLibrary = {
+final Map<String, List<String>> kEmojiIconLibrary = {
+  '全部': _emojiGroups.values
+      .expand((group) => group)
+      .toSet()
+      .toList(growable: false),
+  for (final entry in _emojiGroups.entries)
+    if (entry.key != '全部') entry.key: entry.value,
+};
+
+const _legacyGroups = <String, List<String>>{
   '全部': [
     'z3d:box',
     'z3d:phone',
@@ -2863,6 +3143,7 @@ const Map<String, List<String>> kThreeDIconLibrary = {
     'z3d:lab',
     'z3d:ticket',
   ],
+
   '数码': [
     'z3d:phone',
     'z3d:laptop',
@@ -2967,6 +3248,127 @@ const Map<String, List<String>> kThreeDIconLibrary = {
   ],
 };
 
+final _allStickers = _stickersIn();
+final _allSymbols = [..._legacyGroups['全部']!, ..._extraIcons.keys];
+// The first two rows show everyday stickers and foldable phones.
+const _featuredStickerCount = 10;
+final Map<String, List<String>> kThreeDIconLibrary = {
+  '全部': [
+    ..._allStickers.take(_featuredStickerCount),
+    ..._allSymbols,
+    ..._allStickers.skip(_featuredStickerCount),
+  ],
+  '贴纸': _allStickers,
+  for (final group in {
+    '数码',
+    '手机',
+    '图示',
+    '电脑',
+    '耳机',
+    '穿戴',
+    '外设',
+    '影音',
+    '摄影',
+    '游戏',
+    ..._legacyGroups.keys,
+    ..._stickerCatalog.values.map((e) => e.$3),
+  })
+    if (group != '全部')
+      group: group == '图示' ? _allSymbols : _iconsForGroup(group),
+};
+
+List<String> _iconsForGroup(String group) => [
+  ...?_legacyGroups[group],
+  ..._stickersIn(group),
+  for (final item in _extraIcons.entries)
+    if (item.value.$3 == group) item.key,
+];
+
+String _pickerText(String text) {
+  if (text == '贴纸') return tr('HomeViewMode.sticker');
+  if (_activeLocale.languageCode != 'en') return tl(text);
+  return const {
+        '图示': 'Icons',
+        '手机': 'Phones',
+        '电脑': 'Computers',
+        '外设': 'Peripherals',
+        '耳机': 'Headphones',
+        '穿戴': 'Wearables',
+        '游戏': 'Gaming',
+        '影音': 'Audio',
+        '医疗': 'Health',
+        '宠物': 'Pets',
+        '户外': 'Outdoors',
+        '摄影': 'Photography',
+        '个护': 'Personal care',
+        '工具': 'Tools',
+        '办公': 'Office',
+        '家居': 'Home',
+        '运动': 'Sports',
+        '搜索图标': 'Search icons',
+        '未找到图标': 'No icons found',
+      }[text] ??
+      tl(text);
+}
+
+const _iconAliases = {
+  '横折屏手机': '横向折叠屏 横折叠 大折叠 内折 折叠手机 foldable book fold',
+  '大折叠手机': '横折 横向折叠屏 大折叠屏 全展开 内屏 foldable unfolded',
+  '三折叠屏手机': '三折屏 三折叠手机 三折手机 三摺疊 三屏 折叠手机 trifold tri fold foldable',
+  '竖折屏手机': '竖向折叠屏 竖折叠 小折叠 翻盖 半开 折叠手机 clamshell flip foldable',
+  '小折叠手机': '竖折 翻盖 小折叠屏 外屏 合盖 clamshell flip foldable',
+  '折叠屏外屏': '折叠手机 横折 大折叠 合盖 foldable',
+  '帐篷模式折叠屏': '折叠手机 竖折 翻盖 小折叠 悬停 foldable flip',
+  '折叠手机': '折叠屏 竖折 小折叠 翻盖 foldable flip',
+  '三防手机': '户外手机 防水手机',
+  '大哥大': '复古手机 砖头手机',
+  '游戏本': '游戏笔记本 笔记本电脑 gaming notebook',
+  '翻转笔记本': '二合一 触屏笔记本 翻转本',
+  '双屏笔记本': '双屏电脑 双屏本 dual display',
+  '带鱼屏显示器': '曲面屏 超宽屏 ultrawide monitor',
+  '海景房机箱': '台式机 电脑主机 RGB',
+  '耳夹式耳机': '夹耳式 开放式 蓝牙耳机',
+  '耳挂式耳机': '挂耳式 开放式 蓝牙耳机 运动耳机',
+  '骨传导耳机': '开放式 蓝牙耳机 运动耳机',
+  '颈挂式耳机': '挂脖 蓝牙耳机',
+  '智能眼镜': 'AR眼镜 AI眼镜',
+  '掌上游戏电脑': '掌机 handheld',
+  '全景相机': '360度 全景运动相机',
+  '翻转屏相机': '微单 翻转屏 Vlog',
+  '口袋云台相机': '口袋相机 手持云台 pocket',
+  '穿越机': '无人机 FPV',
+  '音箱': '音响 蓝牙音响 喇叭 喇叭箱 speaker',
+  '蓝牙耳机': '无线耳机 入耳式 真无线 tws airpods',
+  '运动手环': '智能手环 手帶 手環 fitness tracker',
+  '笔记本电脑': '手提电脑 笔电 筆電 notebook macbook',
+  '台式机': '台式电脑 主机 desktop pc',
+  '显卡': 'GPU 显示卡 顯示卡',
+  '处理器': 'CPU 中央处理器',
+  '相机': '照相机 微单 camera',
+  '平板': '平板电脑 ipad',
+  '充电宝': '移动电源 行動電源',
+  '移动硬盘': '行动硬碟 hdd',
+  '键鼠套装': '键盘 鼠标 滑鼠',
+  '触控笔': '手写笔 pencil',
+  '手机': '智能手机 智慧型手機 smartphone',
+  '麦克风': '话筒 麥克風 mic',
+};
+final _iconTerms = <String, String>{
+  for (final entry in kThreeDIconSpecs.entries)
+    entry.key: _iconTermsFor(entry.key, entry.value),
+};
+
+String _iconTermsFor(String id, Valora3DIconSpec spec) {
+  final name = spec.sticker;
+  final english = name == null ? spec.english : _stickerCatalog[name]!.$2;
+  final aliases = _iconAliases[spec.label] ?? '';
+  final category = name == null ? '' : _stickerCatalog[name]!.$3;
+  final text = '${spec.label} $aliases $category';
+  final fallback = valoraLiteralFor('en', spec.label) ?? '';
+  return '$text ${_toTraditional(text)} ${english ?? fallback} ${id.substring(4).replaceAll('_', ' ')}'
+      .toLowerCase();
+}
+
 Map<String, List<String>> _libraryForSource(int source) {
   if (source == 0) return kAlbumIconLibrary;
   if (source == 2) return kThreeDIconLibrary;
@@ -3021,6 +3423,8 @@ Widget valora3DIconVisual(
   double borderRadius = 999,
 }) {
   final spec = kThreeDIconSpecs[value.trim()] ?? kThreeDIconSpecs['z3d:box']!;
+  if (spec.sticker != null)
+    return Center(child: spec.stickerImage(emojiSize * 1.62));
   if (spec.glyph != null) {
     return Center(
       child: _DeviceIconMedallion(spec: spec, size: emojiSize),
@@ -3210,6 +3614,12 @@ class _IconPickerSheetState extends State<IconPickerSheet> {
   int source = 1;
   String group = '全部';
   late String selected;
+  final _search = TextEditingController();
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -3223,7 +3633,16 @@ class _IconPickerSheetState extends State<IconPickerSheet> {
     final library = _libraryForSource(source);
     if (!library.containsKey(group)) group = library.keys.first;
     final groups = library.keys.toList();
-    final icons = library[group] ?? library.values.first;
+    final entries = library[group] ?? library.values.first;
+    final term = _search.text.trim().toLowerCase();
+    final items = source == 2 && term.isNotEmpty
+        ? entries.where((id) => _iconTerms[id]!.contains(term)).toList()
+        : entries;
+    // Keep the saved sticker visible when reopening a long, lazy grid.
+    final initial = widget.initial;
+    final icons = source == 2 && items.contains(initial)
+        ? [initial, ...items.where((id) => id != initial)]
+        : items;
     final glass = valoraUseSceneLiquidGlass(context);
     // A full-sheet glass lens samples a moving grid even though the sheet
     // beneath it is stationary. Keep interactive glass on the surrounding
@@ -3278,6 +3697,7 @@ class _IconPickerSheetState extends State<IconPickerSheet> {
                     index: source,
                     onChanged: (v) => setState(() {
                       source = v;
+                      _search.clear();
                       group = _libraryForSource(v).keys.first;
                     }),
                   ),
@@ -3303,39 +3723,68 @@ class _IconPickerSheetState extends State<IconPickerSheet> {
               itemCount: groups.length,
               separatorBuilder: (_, __) => const SizedBox(width: 7),
               itemBuilder: (context, i) => FilterPill(
-                label: tl(groups[i]),
+                label: _pickerText(groups[i]),
                 active: group == groups[i],
                 onTap: () => setState(() => group = groups[i]),
               ),
             ),
           ),
+          if (source == 2)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: _pickerText('搜索图标'),
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () => setState(_search.clear),
+                        ),
+                ),
+              ),
+            ),
           const SizedBox(height: 8),
           Expanded(
-            child: GridView.builder(
-              key: ValueKey('icon-grid:$source:$group'),
-              addAutomaticKeepAlives: false,
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-              ),
-              itemCount: icons.length,
-              itemBuilder: (context, index) {
-                final icon = icons[index];
-                return IconChoiceTile(
-                  key: ValueKey('icon-choice:$icon'),
-                  icon: icon,
-                  source: source,
-                  active: selected == icon,
-                  onTap: () {
-                    tapHaptic();
-                    setState(() => selected = icon);
-                  },
-                );
-              },
-            ),
+            child: icons.isEmpty
+                ? Center(child: Text(_pickerText('未找到图标')))
+                : GridView.builder(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    key: ValueKey(
+                      term.isEmpty
+                          ? 'icon-grid:$source:$group'
+                          : 'icon-grid:$source:$group:$term',
+                    ),
+                    addAutomaticKeepAlives: false,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 5,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                        ),
+                    itemCount: icons.length,
+                    itemBuilder: (context, index) {
+                      final icon = icons[index];
+                      return IconChoiceTile(
+                        key: ValueKey('icon-choice:$icon'),
+                        icon: icon,
+                        source: source,
+                        active: selected == icon,
+                        onTap: () {
+                          tapHaptic();
+                          setState(() => selected = icon);
+                        },
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -3386,7 +3835,9 @@ class IconChoiceTile extends StatelessWidget {
     final spec = is3d ? kThreeDIconSpecs[icon] : null;
     final dark = context.isDark;
     // Grid thumbnails do not need the editor's blurred glows or an animation controller.
-    final glyph = spec?.glyph != null
+    final glyph = spec?.sticker != null
+        ? spec!.stickerImage(54)
+        : spec?.glyph != null
         ? _DeviceIconMedallion(spec: spec!, size: 31)
         : Text(
             spec?.emoji ?? icon,

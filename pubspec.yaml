@@ -1,5 +1,5 @@
 name: valora_assets
-version: 0.81.2+86
+version: 0.81.3+89
 publish_to: 'none'
 description: Flutter Android app for Valora personal asset lifecycle management.
 
@@ -27,3 +27,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/app_icon.png
+    - assets/stickers/
