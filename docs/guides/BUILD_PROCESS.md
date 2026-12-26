@@ -1,13 +1,13 @@
 # Flutter 构建流程与问题记录
 
-本文档描述当前 `0.80.2+82` 的构建入口。旧版 ABI 冲突、Dart 类型和字符串编码问题属于历史修复记录，不再作为当前构建配置示例。
+构建版本由 [pubspec.yaml](../../pubspec.yaml) 声明。
 
 ## 环境
 
-- Flutter stable；项目约束见 `pubspec.yaml`
+- Flutter 版本以[质量门禁工作流](../../.github/workflows/quality-gates.yml)为准。
 - JDK 17
 - Android SDK / Android Studio；正式 Flutter AAB 命令需要可用的 Android `cmdline-tools`
-- Gradle Wrapper 8.14
+- Gradle Wrapper 版本见 [gradle-wrapper.properties](../../android/gradle/wrapper/gradle-wrapper.properties)。
 - Android 最低版本 API 24；普通 Release 默认 arm64-v8a
 
 在仓库根目录执行：

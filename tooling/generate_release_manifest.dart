@@ -24,7 +24,10 @@ String _required(Map<String, String> arguments, String name) {
 }
 
 Map<String, Object> _artifact(
-    String type, String path, String certificateSha256) {
+  String type,
+  String path,
+  String certificateSha256,
+) {
   final file = File(path);
   if (!file.existsSync()) throw StateError('artifact does not exist: $path');
   final bytes = file.readAsBytesSync();
@@ -38,8 +41,9 @@ Map<String, Object> _artifact(
 }
 
 String _certificate(String value, String name) {
-  final normalized =
-      value.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '').toUpperCase();
+  final normalized = value
+      .replaceAll(RegExp(r'[^0-9A-Fa-f]'), '')
+      .toUpperCase();
   if (!RegExp(r'^[0-9A-F]{64}$').hasMatch(normalized)) {
     throw FormatException('--$name must be a SHA-256 certificate fingerprint');
   }
@@ -51,28 +55,29 @@ void main(List<String> args) {
     final arguments = _arguments(args);
     final apkPath = _required(arguments, 'apk');
     final aabPath = _required(arguments, 'aab');
-    final apkCertificate =
-        _certificate(_required(arguments, 'apk-cert'), 'apk-cert');
-    final aabCertificate =
-        _certificate(_required(arguments, 'aab-cert'), 'aab-cert');
+    final apkCertificate = _certificate(
+      _required(arguments, 'apk-cert'),
+      'apk-cert',
+    );
+    final aabCertificate = _certificate(
+      _required(arguments, 'aab-cert'),
+      'aab-cert',
+    );
     final outputPath = _required(arguments, 'output');
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final gradle = File('android/app/build.gradle').readAsStringSync();
-    final version = RegExp(r'^version:\s*([^\s+]+)\+(\d+)', multiLine: true)
-        .firstMatch(pubspec);
-    final gradleVersionName =
-        RegExp(r'versionName\s+"([^"]+)"').firstMatch(gradle);
-    final gradleVersionCode = RegExp(r'versionCode\s+(\d+)').firstMatch(gradle);
-    final applicationId =
-        RegExp(r'applicationId\s+"([^"]+)"').firstMatch(gradle);
+    final version = RegExp(
+      r'^version:\s*([^\s+]+)\+(\d+)',
+      multiLine: true,
+    ).firstMatch(pubspec);
+    final applicationId = RegExp(r'applicationId\s+"([^"]+)"')
+        .firstMatch(gradle);
     if (version == null ||
-        gradleVersionName == null ||
-        gradleVersionCode == null) {
-      throw const FormatException('version metadata is incomplete');
-    }
-    if (version.group(1) != gradleVersionName.group(1) ||
-        version.group(2) != gradleVersionCode.group(1)) {
-      throw StateError('pubspec and Android version metadata do not match');
+        !gradle.contains('versionName flutter.versionName') ||
+        !gradle.contains('versionCode flutter.versionCode')) {
+      throw StateError(
+        'Android must use the Flutter version from pubspec.yaml',
+      );
     }
 
     final manifest = <String, Object?>{

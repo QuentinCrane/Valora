@@ -14,12 +14,10 @@ void main() {
     expect(ValoraBenchmarkScale.small.mediaCount, 100);
     expect(ValoraBenchmarkScale.large.mediaCount, 500);
 
-    final first = ValoraPerformanceDataset(
-      scale: ValoraBenchmarkScale.small,
-    ).toJson();
-    final second = ValoraPerformanceDataset(
-      scale: ValoraBenchmarkScale.small,
-    ).toJson();
+    final first = ValoraPerformanceDataset(scale: ValoraBenchmarkScale.small)
+        .toJson();
+    final second = ValoraPerformanceDataset(scale: ValoraBenchmarkScale.small)
+        .toJson();
     expect(first, second);
     final decoded = jsonDecode(first) as Map<String, dynamic>;
     expect((decoded['assets'] as List), hasLength(50));
@@ -28,22 +26,24 @@ void main() {
 
   test('generated data imports into the real store model', () {
     final store = AppStore();
-    store.importMap(ValoraPerformanceDataset(
-      scale: ValoraBenchmarkScale.small,
-    ).toPersistedMap());
+    store.importMap(
+      ValoraPerformanceDataset(scale: ValoraBenchmarkScale.small)
+          .toPersistedMap(),
+    );
 
     expect(store.assets, hasLength(50));
     expect(store.wishes, hasLength(5));
     expect(store.categories, hasLength(8));
     expect(store.tags, hasLength(16));
     expect(
-        store.assets.any((asset) => asset.status == AssetStatus.sold), isTrue);
+      store.assets.any((asset) => asset.status == AssetStatus.sold),
+      isTrue,
+    );
   });
 
   test('archive padding reaches the requested byte budget', () {
-    final json = ValoraPerformanceDataset(
-      scale: ValoraBenchmarkScale.small,
-    ).toJson(targetBytes: 256 * 1024);
+    final json = ValoraPerformanceDataset(scale: ValoraBenchmarkScale.small)
+        .toJson(targetBytes: 256 * 1024);
     expect(utf8.encode(json).length, greaterThanOrEqualTo(256 * 1024));
   });
 

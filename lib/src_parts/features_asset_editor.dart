@@ -1,10 +1,366 @@
 part of '../main.dart';
 
+typedef _StatusChoice = ({AssetStatus status, String name});
+
+class _StatusPicker extends StatelessWidget {
+  const _StatusPicker({
+    required this.status,
+    required this.name,
+    required this.onChanged,
+    required this.priceless,
+  });
+  final AssetStatus status;
+  final String name;
+  final bool priceless;
+  final ValueChanged<_StatusChoice> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return FormLine(
+      icon: Icons.swap_horiz_rounded,
+      label: tr('editor.status'),
+      trailing: ValuePill(
+        name.isEmpty ? status.localizedLabel : name,
+        choice: true,
+      ),
+      onTap: () async {
+        final result = await _pickStatus(
+          context,
+          status,
+          name,
+          priceless: priceless,
+        );
+        if (context.mounted && result != null) onChanged(result);
+      },
+    );
+  }
+}
+
+Future<_StatusChoice?> _pickStatus(
+  BuildContext context,
+  AssetStatus status,
+  String name, {
+  required bool priceless,
+  bool custom = false,
+  bool gift = false,
+  bool restore = false,
+}) {
+  final existing = <String, AssetStatus>{
+    for (final item in context.readStore.assets)
+      if (item.customStatus.isNotEmpty) item.customStatus: item.status,
+  };
+  return showDialog<_StatusChoice>(
+    context: context,
+    animationStyle: _valoraDialogAnimationStyle(context),
+    builder: (_) => _StatusDialog(
+      status: restore
+          ? AssetStatus.serving
+          : gift
+          ? AssetStatus.gifted
+          : status,
+      currentName: gift ? '' : name,
+      custom: custom || (!gift && name.isNotEmpty),
+      existing: existing,
+      priceless: priceless,
+      wasSold: status == AssetStatus.sold,
+    ),
+  );
+}
+
+class _StatusDialog extends StatefulWidget {
+  const _StatusDialog({
+    required this.status,
+    required this.currentName,
+    required this.custom,
+    required this.existing,
+    required this.priceless,
+    required this.wasSold,
+  });
+  final AssetStatus status;
+  final String currentName;
+  final Map<String, AssetStatus> existing;
+  final bool custom, priceless, wasSold;
+  @override
+  State<_StatusDialog> createState() => _StatusDialogState();
+}
+
+class _StatusDialogState extends State<_StatusDialog> {
+  late bool custom = widget.custom;
+  late AssetStatus status = custom && widget.status == AssetStatus.sold
+      ? AssetStatus.serving
+      : widget.status;
+  late final name = TextEditingController(text: widget.currentName);
+  String? error;
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  void submit() {
+    final label = custom ? name.text.trim() : '';
+    if (custom &&
+        (label.isEmpty ||
+            AssetStatus.values.any(
+              (v) => v.localizedLabel == label || v.label == label,
+            ) ||
+            (widget.existing.containsKey(label) &&
+                widget.existing[label] != status &&
+                label != widget.currentName))) {
+      setState(() => error = tr('status.invalid'));
+      return;
+    }
+    Navigator.pop(context, (status: status, name: label));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('editor.status')),
+      backgroundColor: context.isDark ? kCardDark : Colors.white,
+      content: SizedBox(
+        width: 360,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final v in AssetStatus.values)
+                    if (!(widget.priceless && v == AssetStatus.sold))
+                      ChoiceChip(
+                        label: Text(v.localizedLabel),
+                        selected: !custom && status == v,
+                        onSelected: (_) => setState(() {
+                          custom = false;
+                          status = v;
+                          error = null;
+                        }),
+                      ),
+                  ChoiceChip(
+                    label: Text(tr('status.custom')),
+                    selected: custom,
+                    onSelected: (_) => setState(() {
+                      custom = true;
+                      if (status == AssetStatus.sold)
+                        status = AssetStatus.serving;
+                    }),
+                  ),
+                ],
+              ),
+              if (custom) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: name,
+                  maxLength: 12,
+                  decoration: InputDecoration(
+                    labelText: tr('status.name'),
+                    errorText: error,
+                  ),
+                  onChanged: (_) {
+                    if (error != null) setState(() => error = null);
+                  },
+                ),
+                if (widget.existing.isNotEmpty)
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final entry in widget.existing.entries)
+                        ActionChip(
+                          label: Text(entry.key),
+                          onPressed: () => setState(() {
+                            name.text = entry.key;
+                            status = entry.value;
+                            error = null;
+                          }),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  tr('status.rules'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                for (final v in [
+                  AssetStatus.serving,
+                  AssetStatus.retired,
+                  AssetStatus.gifted,
+                ])
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      status == v
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: status == v ? kBrandStrong : kMuted,
+                    ),
+                    title: Text(
+                      tr(
+                        v == AssetStatus.serving
+                            ? 'status.active'
+                            : v == AssetStatus.retired
+                            ? 'status.paused'
+                            : 'status.gone',
+                      ),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    selected: status == v,
+                    onTap: () => setState(() {
+                      status = v;
+                      error = null;
+                    }),
+                  ),
+              ] else if (status == AssetStatus.gifted) ...[
+                const SizedBox(height: 12),
+                Text(tr('status.gone')),
+              ],
+              if (widget.wasSold && status != AssetStatus.sold)
+                Text(
+                  tr('status.replaceSale'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('common.cancel')),
+        ),
+        FilledButton(onPressed: submit, child: Text(tr('common.done'))),
+      ],
+    );
+  }
+}
+
+class _FolderSelector extends StatelessWidget {
+  const _FolderSelector({required this.value, required this.onChanged});
+  final AddonFolderSize value;
+  final ValueChanged<AddonFolderSize> onChanged;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 12),
+      Text(
+        tr('editor.addonFolderSize'),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final size in AddonFolderSize.values)
+            Expanded(
+              child: _FolderChoice(
+                size: size,
+                selected: size == value,
+                onTap: () => onChanged(size),
+              ),
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _FolderChoice extends StatelessWidget {
+  const _FolderChoice({
+    required this.size,
+    required this.selected,
+    required this.onTap,
+  });
+  final AddonFolderSize size;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = tr(switch (size) {
+      AddonFolderSize.compact => 'editor.folderCompact',
+      AddonFolderSize.standard => 'editor.folderFour',
+      AddonFolderSize.large => 'editor.folderNine',
+    });
+    final columns = size == AddonFolderSize.standard ? 2 : 3;
+    final side = size == AddonFolderSize.compact ? 26.0 : 44.0;
+    final color = selected ? kBrandStrong : kMuted;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Column(
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: selected ? kBrandStrong : Colors.transparent,
+                  width: 2,
+                ),
+                color: color.withValues(alpha: .09),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: SizedBox.square(
+                dimension: side,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < columns; i++)
+                      Expanded(
+                        child: Row(
+                          children: [
+                            for (var j = 0; j < columns; j++)
+                              Expanded(
+                                child: Container(
+                                  margin: EdgeInsets.all(side / 32),
+                                  decoration: BoxDecoration(
+                                    color: color.withValues(
+                                      alpha: selected ? .72 : .32,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      side / 10,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class AssetEditorPage extends StatefulWidget {
   final Asset? initial;
+  final AddonItem? addon;
+  final String? addonParentId;
   final bool sharedFromDetail;
-  const AssetEditorPage(
-      {super.key, this.initial, this.sharedFromDetail = false});
+  const AssetEditorPage({
+    super.key,
+    this.initial,
+    this.sharedFromDetail = false,
+    this.addon,
+    this.addonParentId,
+  }) : assert((addon == null) == (addonParentId == null));
   @override
   State<AssetEditorPage> createState() => _AssetEditorPageState();
 }
@@ -23,17 +379,19 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
       targetDays,
       expiresAt,
       remindDays,
-      tagsText,
       note;
+  Set<String> tagNames = {};
   late String? categoryId;
   late AssetStatus status;
+  String customStatus = '';
   late AssetValueMode valueMode;
   late TargetMode targetMode;
   late bool includeInTotal;
   late bool includeInDailyCost;
   final List<AddonItem> addons = [];
-  bool _savePressed = false;
+  late AddonFolderSize addonFolderSize;
   bool _saving = false;
+  bool _followParent = false;
 
   @override
   void initState() {
@@ -42,32 +400,47 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
     name = TextEditingController(text: item?.name ?? '');
     icon = TextEditingController(text: item?.iconValue ?? '📦');
     price = TextEditingController(
-        text: item == null || item.isPriceless
-            ? ''
-            : item.price.toStringAsFixed(0));
+      text: _decimalInputText(item?.isPriceless == true ? null : item?.price),
+    );
     purchaseDate = TextEditingController(
-        text: dateText(item?.purchaseDate ?? DateTime.now()));
-    soldPrice =
-        TextEditingController(text: item?.soldPrice?.toStringAsFixed(0) ?? '');
+      text: dateText(item?.purchaseDate ?? DateTime.now()),
+    );
+    if (widget.addon case final addon?) {
+      _followParent = addon.followParentPurchaseDate;
+      purchaseDate.text = addon.purchaseDate == null
+          ? ''
+          : dateText(addon.purchaseDate!);
+    }
+    soldPrice = TextEditingController(text: _decimalInputText(item?.soldPrice));
     retiredAt = TextEditingController(
-        text: item?.retiredAt == null ? '' : dateText(item!.retiredAt!));
+      text: item?.retiredAt == null ? '' : dateText(item!.retiredAt!),
+    );
     soldAt = TextEditingController(
-        text: item?.soldAt == null ? '' : dateText(item!.soldAt!));
+      text: item?.soldAt == null ? '' : dateText(item!.soldAt!),
+    );
     targetDaily = TextEditingController(
-        text: item?.targetDailyCost?.toStringAsFixed(0) ?? '');
+      text: _decimalInputText(item?.targetDailyCost),
+    );
     targetDate = TextEditingController(
-        text: item?.targetDate == null ? '' : dateText(item!.targetDate!));
-    targetDays =
-        TextEditingController(text: item?.targetCustomDays?.toString() ?? '');
+      text: item?.targetDate == null ? '' : dateText(item!.targetDate!),
+    );
+    targetDays = TextEditingController(
+      text: item?.targetCustomDays?.toString() ?? '',
+    );
     expiresAt = TextEditingController(
-        text: item?.expiresAt == null ? '' : dateText(item!.expiresAt!));
-    remindDays =
-        TextEditingController(text: item?.remindBeforeDays?.toString() ?? '');
-    tagsText = TextEditingController(
-        text: item?.tagIds.map((id) => '').join('') ?? '');
+      text: item?.expiresAt == null ? '' : dateText(item!.expiresAt!),
+    );
+    remindDays = TextEditingController(
+      text: item?.remindBeforeDays?.toString() ?? '',
+    );
+    if (item != null) {
+      final store = context.readStore;
+      tagNames = {for (final id in item.tagIds) store.tagById(id)?.name ?? id};
+    }
     note = TextEditingController(text: item?.note ?? '');
     categoryId = item?.categoryId;
     status = item?.status ?? AssetStatus.serving;
+    customStatus = item?.customStatus ?? '';
     valueMode = item?.valueMode ?? AssetValueMode.priced;
     targetMode = item?.targetMode ?? TargetMode.none;
     if (valueMode == AssetValueMode.priceless && targetMode == TargetMode.daily)
@@ -79,16 +452,7 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
       includeInDailyCost = false;
     }
     addons.addAll(item?.addons ?? []);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final item = widget.initial;
-    if (tagsText.text.isEmpty && item != null) {
-      tagsText.text =
-          item.tagIds.map((id) => context.store.tagName(id)).join('、');
-    }
+    addonFolderSize = item?.addonFolderSize ?? AddonFolderSize.standard;
   }
 
   @override
@@ -106,618 +470,457 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
       targetDays,
       expiresAt,
       remindDays,
-      tagsText,
-      note
+      note,
     ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Widget _buildAssetEditorSaveGlass(
-      Widget saveContent, MediaQueryData media, double saveWidth, bool dark) {
-    final spring = _savePressed ? 1.0 : 0.0;
-    final w = saveWidth * (1.0 + .038 * spring);
-    final h = 58.0 * (1.0 + .038 * spring);
-    return ValoraPositionedGlass(
-      width: w,
-      height: h,
-      position: lge.LiquidGlassAlignPosition(
-        alignment: Alignment.bottomCenter,
-        margin:
-            EdgeInsets.only(bottom: 16 + media.padding.bottom - (h - 58.0) / 2),
-      ),
-      style: lge.LiquidGlassStyle(
-        shape: const lge.LiquidGlassShape.roundedRectangle(cornerRadius: 999),
-        specular: lge.LiquidGlassLight.specular(
-            thickness: (1.65 + .30 * spring) * 5.4,
-            intensity: 1.55 + .34 * spring,
-            angle: 132,
-            sharpness: 0),
-        glow: lge.LiquidGlassLight.glow(
-            thickness: (1.65 + .30 * spring) * 29.4,
-            intensity: 1.08 + .22 * spring,
-            angle: 222),
-        blur: liquidGlassBlurSigma(context),
-        refractionIndex: 1.0 + (.096 + .026 * spring) * .22,
-        refractionWidth: 32 + 7 * spring,
-        magnification: 1.044 + .030 * spring,
-        dispersion: (.00052 + .00014 * spring) * 660,
-        saturation: 1.055,
-        color: liquidGlassTint(context),
-      ),
-      child: saveContent,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final editing = widget.initial != null;
-    final store = context.store;
-    final media = MediaQuery.of(context);
-    final dark = context.isDark;
     final priceless = valueMode == AssetValueMode.priceless;
-    final statusOptions = (priceless
-            ? const [AssetStatus.serving, AssetStatus.retired]
-            : AssetStatus.values)
-        .map((e) => SelectOption<AssetStatus>(
-            value: e,
-            label: e.localizedLabel,
-            iconText: e == AssetStatus.serving
-                ? '🟢'
-                : e == AssetStatus.retired
-                    ? '🟡'
-                    : '⚪'))
-        .toList();
-    final targetOptions = (priceless
-            ? TargetMode.values.where((e) => e != TargetMode.daily)
-            : TargetMode.values)
-        .map((e) => SelectOption<TargetMode>(
-            value: e,
-            label: e.localizedLabel,
-            iconText: e == TargetMode.none
-                ? '—'
-                : e == TargetMode.daily
+    final targetOptions =
+        (priceless
+                ? TargetMode.values.where((e) => e != TargetMode.daily)
+                : TargetMode.values)
+            .map(
+              (e) => SelectOption<TargetMode>(
+                value: e,
+                label: e.localizedLabel,
+                iconText: e == TargetMode.none
+                    ? '—'
+                    : e == TargetMode.daily
                     ? '🎯'
                     : e == TargetMode.date
-                        ? '📅'
-                        : '✍️'))
-        .toList();
+                    ? '📅'
+                    : '✍️',
+              ),
+            )
+            .toList();
     final pageBody = SafeArea(
       bottom: false,
-      child: Stack(children: [
-        Form(
-          key: formKey,
-          child: PageFrame(
-              padding: const EdgeInsets.fromLTRB(kPagePad, 72, kPagePad, 120),
+      child: Stack(
+        children: [
+          Form(
+            key: formKey,
+            child: PageFrame(
+              padding: const EdgeInsets.fromLTRB(kPagePad, 72, kPagePad, 16),
               children: [
-                Text(editing ? tr('editor.editAsset') : tr('editor.newAsset'),
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.normal)),
+                ValoraPageTitle(
+                  widget.addon != null
+                      ? tr('editor.editAddon')
+                      : editing
+                      ? tr('editor.editAsset')
+                      : tr('editor.newAsset'),
+                ),
                 const SizedBox(height: 12),
                 Center(
-                    child: ValoraSharedSurface(
-                  tag: ValoraMotionTag('asset-edit', widget.initial?.id ?? ''),
-                  enabled: widget.sharedFromDetail && widget.initial != null,
-                  destination: true,
-                  child: EditableIconPreview(
-                      controller: icon, onChanged: () => setState(() {})),
-                )),
-                const SizedBox(height: 8),
-                SmartAssetImportBar(
-                  onPickCover: pickNativeCover,
-                  onScanBarcode: scanBarcodeIntoForm,
-                  onOcrReceipt: ocrReceiptIntoForm,
-                  onCutoutCover: cutoutCoverIntoForm,
-                  onFramedCover: framedCoverIntoForm,
-                  onTraceCover: traceCoverIntoForm,
+                  child: ValoraSharedSurface(
+                    tag: ValoraMotionTag(
+                      'asset-edit',
+                      widget.initial?.id ?? '',
+                    ),
+                    enabled: widget.sharedFromDetail && widget.initial != null,
+                    destination: true,
+                    child: EditableIconPreview(
+                      fallbackIcon: widget.addon == null ? '📦' : '🧩',
+                      controller: icon,
+                      onChanged: () => setState(() {}),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                AppCard(
-                    child: Column(children: [
-                  AppField(
-                      controller: name,
-                      label: tr('editor.assetName'),
-                      requiredField: true),
+                if (widget.addon != null) ...[
                   const SizedBox(height: 12),
-                  RoundedSelectField<String?>(
-                    label: tr('editor.category'),
-                    value: categoryId,
-                    options: [
-                      SelectOption<String?>(
-                          value: null,
-                          label: tr('editor.uncategorized'),
-                          iconText: '📦'),
-                      ...store.categories.map((c) => SelectOption<String?>(
-                          value: c.id,
-                          label: store.categoryName(c.id),
-                          iconText: c.icon))
-                    ],
-                    onChanged: (v) => setState(() => categoryId = v),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ValoraMotionTrigger(
-                      builder: (sourceContext) => TextButton.icon(
-                        onPressed: () => showSmartCategoryCreateSheet(
-                            sourceContext,
-                            initialName: name.text,
-                            onCreated: (id) => setState(() => categoryId = id)),
-                        icon: const Icon(Icons.add_circle_outline_rounded),
-                        label: Text(tr('editor.smartNewCategory')),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  RoundedSelectField<AssetValueMode>(
-                    label: tr('editor.valueMode'),
-                    value: valueMode,
-                    options: AssetValueMode.values
-                        .map((e) => SelectOption<AssetValueMode>(
-                            value: e,
-                            label: e.localizedLabel,
-                            iconText:
-                                e == AssetValueMode.priceless ? '∞' : '¥'))
-                        .toList(),
-                    onChanged: (v) {
-                      setState(() {
-                        valueMode = v;
-                        if (valueMode == AssetValueMode.priceless) {
-                          includeInTotal = false;
-                          includeInDailyCost = false;
-                          if (status == AssetStatus.sold)
-                            status = AssetStatus.serving;
-                          if (targetMode == TargetMode.daily)
-                            targetMode = TargetMode.none;
-                        } else if (widget.initial == null) {
-                          includeInTotal = true;
-                          includeInDailyCost = true;
-                        }
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: priceless
-                          ? TextFormField(
-                              key: const ValueKey('asset.price.priceless'),
-                              initialValue: '∞',
-                              readOnly: true,
-                              decoration: InputDecoration(
-                                  labelText: tr('editor.value')),
-                            )
-                          : AppField(
-                              key: const ValueKey('asset.price.normal'),
-                              controller: price,
-                              label: tr('editor.buyPrice'),
-                              number: true,
-                              requiredField: true),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: DateFormField(
-                            controller: purchaseDate,
-                            label: priceless
-                                ? tr('editor.recordDate')
-                                : tr('editor.purchaseDate'),
-                            requiredField: true,
-                            onChanged: () => setState(() {}))),
-                  ]),
-                  const SizedBox(height: 12),
-                  RoundedSelectField<AssetStatus>(
-                    label: tr('editor.status'),
-                    value: status,
-                    options: statusOptions,
-                    onChanged: (v) => setState(() {
-                      status = v;
-                      if (v == AssetStatus.retired &&
-                          retiredAt.text.trim().isEmpty) {
-                        retiredAt.text = dateText(DateTime.now());
-                      }
-                      if (v == AssetStatus.sold && soldAt.text.trim().isEmpty) {
-                        soldAt.text = dateText(DateTime.now());
-                      }
-                    }),
-                  ),
-                  if (status == AssetStatus.retired) ...[
-                    const SizedBox(height: 12),
-                    DateFormField(
-                        controller: retiredAt,
-                        label: tr('editor.retiredDate'),
-                        onChanged: () => setState(() {}))
-                  ],
-                  if (status == AssetStatus.sold) ...[
-                    const SizedBox(height: 12),
-                    Row(children: [
-                      Expanded(
-                          child: DateFormField(
-                              controller: soldAt,
-                              label: tr('editor.soldDate'),
-                              onChanged: () => setState(() {}))),
-                      const SizedBox(width: 10),
-                      Expanded(
-                          child: AppField(
-                              controller: soldPrice,
-                              label: tr('editor.soldPrice'),
-                              number: true))
-                    ]),
-                  ],
-                  const SizedBox(height: 12),
-                  AppField(controller: tagsText, label: tr('editor.tagsHint')),
-                  const SizedBox(height: 8),
-                  Align(
-                      alignment: Alignment.centerLeft,
-                      child: ValoraMotionTrigger(
-                          builder: (sourceContext) => OutlinedButton.icon(
-                              onPressed: () => editTags(sourceContext),
-                              icon: const Icon(Icons.sell_rounded),
-                              label: Text(tr('editor.selectExistingTags'))))),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                      controller: note,
-                      minLines: 3,
-                      maxLines: 5,
-                      decoration:
-                          InputDecoration(labelText: tr('editor.note'))),
-                ])),
-                const SizedBox(height: 12),
-                AppCard(
+                  SoftFormCard(
                     child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(tr('editor.targetsAndReminders'),
-                          style: TextStyle(
-                              fontWeight: FontWeight.normal, fontSize: 18)),
-                      const SizedBox(height: 12),
-                      RoundedSelectField<TargetMode>(
-                        label: tr('editor.targetMode'),
-                        value: targetMode,
-                        options: targetOptions,
-                        onChanged: (v) => setState(() => targetMode = v),
-                      ),
-                      const SizedBox(height: 12),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 260),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        child: targetMode == TargetMode.daily
-                            ? AppField(
-                                key: const ValueKey('target.daily'),
-                                controller: targetDaily,
-                                label: tr('editor.targetDailyCost'),
-                                number: true)
-                            : targetMode == TargetMode.date
-                                ? DateFormField(
-                                    key: const ValueKey('target.date'),
-                                    controller: targetDate,
-                                    label: tr('editor.targetDate'),
-                                    onChanged: () => setState(() {}))
-                                : targetMode == TargetMode.custom
-                                    ? AppField(
-                                        key: const ValueKey('target.custom'),
-                                        controller: targetDays,
-                                        label: tr('editor.targetDays'),
-                                        number: true)
-                                    : const SizedBox(
-                                        key: ValueKey('target.none'),
-                                        height: 0),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(children: [
-                        Expanded(
-                            child: DateFormField(
-                                controller: expiresAt,
-                                label: tr('editor.expiryDate'),
-                                onChanged: () => setState(() {}))),
-                        const SizedBox(width: 10),
-                        Expanded(
-                            child: AppField(
-                                controller: remindDays,
-                                label: tr('editor.remindBeforeDays'),
-                                number: true))
-                      ]),
-                      if (priceless)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
-                          child: Text(tr('editor.pricelessNote'),
-                              style: TextStyle(color: kMuted, height: 1.35)),
-                        )
-                      else ...[
+                      children: [
+                        AppField(
+                          controller: name,
+                          label: tr('editor.addonName'),
+                          requiredField: true,
+                        ),
+                        const SizedBox(height: 12),
+                        AppField(
+                          controller: price,
+                          label: tr('editor.addonPrice'),
+                          number: true,
+                        ),
                         SwitchListTile(
-                            value: includeInTotal,
-                            onChanged: (v) {
-                              tapHaptic();
-                              setState(() => includeInTotal = v);
-                            },
-                            title: Text(tr('editor.includeInTotal'))),
-                        SwitchListTile(
-                            value: includeInDailyCost,
-                            onChanged: (v) {
-                              tapHaptic();
-                              setState(() => includeInDailyCost = v);
-                            },
-                            title: Text(tr('editor.includeInDailyCost'))),
+                          contentPadding: EdgeInsets.zero,
+                          value: _followParent,
+                          onChanged: (v) => setState(() => _followParent = v),
+                          title: Text(tr('editor.followParentDate')),
+                        ),
+                        if (!_followParent)
+                          DateFormField(
+                            controller: purchaseDate,
+                            label: tr('editor.addonPurchaseDate'),
+                          ),
                       ],
-                    ])),
-                const SizedBox(height: 12),
-                if (!priceless)
-                  AppCard(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        Row(children: [
-                          Expanded(
-                              child: Text(tr('editor.addons'),
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.normal,
-                                      fontSize: 18)))
-                        ]),
-                        AddonListEditor(
-                          addons: addons,
-                          parentDate: parseUserDateOrNull(purchaseDate.text) ??
-                              DateTime.now(),
-                          emptyText: tr('editor.addonHint'),
-                          onAdd: editAddon,
-                          onEdit: editAddonAt,
-                          onDelete: (index) =>
-                              setState(() => addons.removeAt(index)),
-                          onReorder: (oldIndex, newIndex) {
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SoftFormCard(
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: includeInTotal,
+                          onChanged: (v) => setState(() => includeInTotal = v),
+                          title: Text(tr('editor.includeInTotal')),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: includeInDailyCost,
+                          onChanged: (v) =>
+                              setState(() => includeInDailyCost = v),
+                          title: Text(tr('editor.includeInDailyCost')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  SmartAssetImportBar(
+                    onScanBarcode: scanBarcodeIntoForm,
+                    onOcrReceipt: ocrReceiptIntoForm,
+                  ),
+                  const SizedBox(height: 10),
+                  SoftFormCard(
+                    child: Column(
+                      children: [
+                        AppField(
+                          controller: name,
+                          label: tr('editor.assetName'),
+                          requiredField: true,
+                        ),
+                        const SizedBox(height: 12),
+                        _RecordCategoryField(
+                          value: categoryId,
+                          recordName: name,
+                          onChanged: (id) {
+                            if (mounted) setState(() => categoryId = id);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _AssetValueModeField(
+                          value: valueMode,
+                          onChanged: (v) {
+                            if (!mounted) return;
                             setState(() {
-                              if (newIndex > oldIndex) newIndex -= 1;
-                              final item = addons.removeAt(oldIndex);
-                              addons.insert(newIndex, item);
+                              valueMode = v;
+                              if (valueMode == AssetValueMode.priceless) {
+                                includeInTotal = false;
+                                includeInDailyCost = false;
+                                if (status == AssetStatus.sold)
+                                  status = AssetStatus.serving;
+                                if (targetMode == TargetMode.daily)
+                                  targetMode = TargetMode.none;
+                              } else if (widget.initial == null) {
+                                includeInTotal = true;
+                                includeInDailyCost = true;
+                              }
                             });
                           },
                         ),
-                      ])),
-              ]),
-        ),
-        GlobalBackButton(onTap: () => Navigator.pop(context)),
-      ]),
-    );
-
-    final useLiquidGlass = valoraUseSceneLiquidGlass(context);
-    final saveContent = ValoraGlassSaveContent(
-      label: editing ? tr('editor.saveChanges') : tr('editor.addToAssets'),
-      icon: Icons.check_rounded,
-      onPressed: () {
-        mediumHaptic();
-        saveAsset();
-      },
-      onPressChanged: (v) => setState(() => _savePressed = v),
-    );
-    final saveWidth = media.size.width - 32;
-    if (!useLiquidGlass) {
-      return GradientScaffold(
-        child: Stack(children: [
-          pageBody,
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16 + media.padding.bottom,
-            height: 58,
-            child: ValoraLiquidGlassSurface(
-              height: 58,
-              radius: 999,
-              tintOpacity: .16,
-              blurSigma: .52,
-              child: saveContent,
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: priceless
+                                  ? TextFormField(
+                                      key: const ValueKey(
+                                        'asset.price.priceless',
+                                      ),
+                                      initialValue: '∞',
+                                      readOnly: true,
+                                      decoration: InputDecoration(
+                                        labelText: tr('editor.value'),
+                                      ),
+                                    )
+                                  : AppField(
+                                      key: const ValueKey('asset.price.normal'),
+                                      controller: price,
+                                      label: tr('editor.buyPrice'),
+                                      number: true,
+                                      requiredField: true,
+                                    ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: DateFormField(
+                                controller: purchaseDate,
+                                label: priceless
+                                    ? tr('editor.recordDate')
+                                    : tr('editor.purchaseDate'),
+                                requiredField: true,
+                                onChanged: () => setState(() {}),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _StatusPicker(
+                          status: status,
+                          name: customStatus,
+                          priceless: priceless,
+                          onChanged: (choice) => setState(() {
+                            final v = choice.status;
+                            customStatus = choice.name;
+                            if (v.usesEndDate && status != v) retiredAt.clear();
+                            status = v;
+                            if (v.usesEndDate &&
+                                retiredAt.text.trim().isEmpty) {
+                              retiredAt.text = dateText(DateTime.now());
+                            }
+                            if (v == AssetStatus.sold &&
+                                soldAt.text.trim().isEmpty) {
+                              soldAt.text = dateText(DateTime.now());
+                            }
+                          }),
+                        ),
+                        if (status.usesEndDate) ...[
+                          const SizedBox(height: 12),
+                          DateFormField(
+                            controller: retiredAt,
+                            label: tr(
+                              customStatus.isNotEmpty
+                                  ? 'status.end'
+                                  : status == AssetStatus.gifted
+                                  ? 'status.giftDate'
+                                  : 'editor.retiredDate',
+                            ),
+                            onChanged: () => setState(() {}),
+                          ),
+                        ],
+                        if (status == AssetStatus.sold) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DateFormField(
+                                  controller: soldAt,
+                                  label: tr('editor.soldDate'),
+                                  onChanged: () => setState(() {}),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: AppField(
+                                  controller: soldPrice,
+                                  label: tr('editor.soldPrice'),
+                                  number: true,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        _RecordTagsField(
+                          names: tagNames,
+                          onChanged: (next) {
+                            if (mounted) setState(() => tagNames = next);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: note,
+                          minLines: 3,
+                          maxLines: 5,
+                          decoration: InputDecoration(
+                            labelText: tr('editor.note'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SoftFormCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('editor.targetsAndReminders'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.normal,
+                            fontSize: 18,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        RoundedSelectField<TargetMode>(
+                          label: tr('editor.targetMode'),
+                          value: targetMode,
+                          options: targetOptions,
+                          onChanged: (v) => setState(() => targetMode = v),
+                        ),
+                        const SizedBox(height: 12),
+                        _ValoraContentSwitcher(
+                          child: targetMode == TargetMode.daily
+                              ? AppField(
+                                  key: const ValueKey('target.daily'),
+                                  controller: targetDaily,
+                                  label: tr('editor.targetDailyCost'),
+                                  number: true,
+                                )
+                              : targetMode == TargetMode.date
+                              ? DateFormField(
+                                  key: const ValueKey('target.date'),
+                                  controller: targetDate,
+                                  label: tr('editor.targetDate'),
+                                  onChanged: () => setState(() {}),
+                                )
+                              : targetMode == TargetMode.custom
+                              ? AppField(
+                                  key: const ValueKey('target.custom'),
+                                  controller: targetDays,
+                                  label: tr('editor.targetDays'),
+                                  number: true,
+                                )
+                              : const SizedBox(
+                                  key: ValueKey('target.none'),
+                                  height: 0,
+                                ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DateFormField(
+                                controller: expiresAt,
+                                label: tr('editor.expiryDate'),
+                                onChanged: () => setState(() {}),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: AppField(
+                                controller: remindDays,
+                                label: tr('editor.remindBeforeDays'),
+                                number: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (priceless)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
+                            child: Text(
+                              tr('editor.pricelessNote'),
+                              style: TextStyle(color: kMuted, height: 1.35),
+                            ),
+                          )
+                        else
+                          Material(
+                            type: MaterialType.transparency,
+                            child: Column(
+                              children: [
+                                SwitchListTile(
+                                  value: includeInTotal,
+                                  onChanged: (v) {
+                                    tapHaptic();
+                                    setState(() => includeInTotal = v);
+                                  },
+                                  title: Text(tr('editor.includeInTotal')),
+                                ),
+                                SwitchListTile(
+                                  value: includeInDailyCost,
+                                  onChanged: (v) {
+                                    tapHaptic();
+                                    setState(() => includeInDailyCost = v);
+                                  },
+                                  title: Text(tr('editor.includeInDailyCost')),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (!priceless)
+                    SoftFormCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tr('editor.addons'),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.normal,
+                                    fontSize: 18,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (addons.isNotEmpty)
+                            _FolderSelector(
+                              value: addonFolderSize,
+                              onChanged: (size) =>
+                                  setState(() => addonFolderSize = size),
+                            ),
+                          AddonListEditor(
+                            addons: addons,
+                            parentDate:
+                                parseUserDateOrNull(purchaseDate.text) ??
+                                DateTime.now(),
+                            emptyText: tr('editor.addonHint'),
+                            onAdd: editAddon,
+                            onEdit: editAddonAt,
+                            onDelete: (index) =>
+                                setState(() => addons.removeAt(index)),
+                            onReorder: (oldIndex, newIndex) {
+                              setState(() {
+                                if (newIndex > oldIndex) newIndex -= 1;
+                                final item = addons.removeAt(oldIndex);
+                                addons.insert(newIndex, item);
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ],
             ),
           ),
-        ]),
-      );
-    }
-
-    return GradientScaffold(
-      child: lge.LiquidGlassView(
-        realTimeCapture: valoraLiquidGlassRealtimeCapture(context),
-        useSync: valoraLiquidGlassUseSync(context),
-        refreshRate: valoraLiquidGlassRefreshRate(context),
-        pixelRatio: liquidGlassCapturePixelRatio(context,
-            duringInteraction: _savePressed),
-        backgroundWidget:
-            ValoraGlassSceneBackground(child: RepaintBoundary(child: pageBody)),
-        child: Stack(children: [
-          _buildAssetEditorSaveGlass(saveContent, media, saveWidth, dark),
-        ]),
+          GlobalBackButton(onTap: () => Navigator.pop(context)),
+        ],
       ),
     );
-  }
 
-  Future<void> pickNativeCover() async {
-    lightHaptic();
-    final result = await NativeBridge.pickImageResult();
-    if (!mounted) return;
-    if (showNativeBridgeFailure(context, result)) return;
-    final uri = result.value;
-    if (result.isCancelled || uri == null || uri.trim().isEmpty) return;
-    setState(() => icon.text = uri);
-    if (mounted) showNativeSnack(context, tr('editor.coverSet'));
-  }
-
-  Future<void> framedCoverIntoForm() async {
-    mediumHaptic();
-    final uri = await createFramedCoverFromPicker(context);
-    if (uri == null || uri.trim().isEmpty) return;
-    setState(() => icon.text = uri);
-    if (mounted) showNativeSnack(context, tr('editor.framedCoverGenerated'));
-  }
-
-  Future<void> traceCoverIntoForm() async {
-    mediumHaptic();
-    final uri = await createManualTraceStickerFromPicker(context);
-    if (uri == null || uri.trim().isEmpty) return;
-    setState(() => icon.text = uri);
-    if (mounted) showNativeSnack(context, tr('editor.manualTraceGenerated'));
-  }
-
-  Future<void> cutoutCoverIntoForm() async {
-    mediumHaptic();
-    final result = await NativeBridge.cutoutImageFromPickerDetailedResult();
-    if (!mounted) return;
-    if (showNativeBridgeFailure(context, result)) return;
-    final payload = result.value ?? <String, dynamic>{};
-    final uri = mounted ? await chooseStickerCandidate(context, payload) : null;
-    if (uri == null || uri.trim().isEmpty) {
-      if (mounted) showNativeSnack(context, tr('editor.noStickerGenerated'));
-      return;
-    }
-    setState(() => icon.text = uri);
-    final count = payload['candidates'] is List
-        ? (payload['candidates'] as List).length
-        : 0;
-    if (mounted)
-      showNativeSnack(
-          context,
-          count > 1
-              ? '${tr('editor.stickerSelectedFrom')} $count ${tr('editor.candidates')}'
-              : tr('editor.aiStickerGenerated'));
+    return _RecordFormScaffold(
+      body: pageBody,
+      saveLabel: editing ? tr('editor.saveChanges') : tr('editor.addToAssets'),
+      onSave: saveAsset,
+    );
   }
 
   Future<void> scanBarcodeIntoForm() async {
-    mediumHaptic();
-    final result = await NativeBridge.scanBarcodeFromImageResult();
-    if (!mounted) return;
-    if (showNativeBridgeFailure(context, result)) return;
-    final data = nativeJsonMap(result.value);
-    if (data['found'] != true) {
-      if (mounted) showNativeSnack(context, tr('editor.barcodeNotFound'));
-      return;
-    }
-    final value =
-        (data['displayValue'] ?? data['rawValue'] ?? '').toString().trim();
-    setState(() {
-      if (name.text.trim().isEmpty && value.isNotEmpty)
-        name.text = value.take(32);
-      tagsText.text = appendTagText(tagsText.text, tr('editor.tagScanned'));
-      note.text = appendLine(note.text, '${tr('editor.barcodeLabel')}：$value');
-    });
-    if (mounted) showNativeSnack(context, tr('editor.barcodeApplied'));
-  }
-
-  void editTags(BuildContext sourceContext) {
-    final ctl = TextEditingController(text: tagsText.text);
-    final store = context.store;
-
-    void toggleLocalTag(String tag) {
-      final parts = splitTags(ctl.text);
-      if (parts.contains(tag)) {
-        parts.remove(tag);
-      } else {
-        parts.add(tag);
-      }
-      ctl.text = parts.join('、');
-    }
-
-    appSheet(sourceContext,
-        title: tr('editor.tagsTitle'), subtitle: tr('editor.tagsSubtitle'),
-        child: StatefulBuilder(builder: (context, setLocal) {
-      final presets = [
-        tr('tag.commute'),
-        tr('tag.office'),
-        tr('tag.study'),
-        tr('tag.collection'),
-        tr('tag.dusty'),
-        tr('tag.repair'),
-        tr('tag.accessory'),
-        tr('tag.longTerm')
-      ];
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        TextField(
-            controller: ctl,
-            autofocus: true,
-            decoration: InputDecoration(hintText: tr('editor.tagHint'))),
-        const SizedBox(height: 12),
-        SectionLabel(tr('editor.presetTags')),
-        Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: presets.map((t) {
-              final selected = splitTags(ctl.text).contains(t);
-              return FilterChip(
-                  label: Text(t),
-                  selected: selected,
-                  onSelected: (_) => setLocal(() => toggleLocalTag(t)));
-            }).toList()),
-        if (store.tags.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          SectionLabel(tr('editor.existingTags')),
-          Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: store.tags
-                  .map((tag) => FilterChip(
-                        avatar: CircleAvatar(
-                            radius: 8, backgroundColor: parseColor(tag.color)),
-                        label: Text(tag.name),
-                        selected: splitTags(ctl.text).contains(tag.name),
-                        onSelected: (_) =>
-                            setLocal(() => toggleLocalTag(tag.name)),
-                      ))
-                  .toList()),
-        ],
-        const SizedBox(height: 12),
-        ValoraMotionTrigger(
-          builder: (sourceContext) => OutlinedButton.icon(
-            onPressed: () => showSmartTagCreateSheet(sourceContext,
-                initialName: ctl.text.trim(),
-                onCreated: (label) => setLocal(() => toggleLocalTag(label))),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(tr('editor.newTag')),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(children: [
-          OutlinedButton(
-              onPressed: () => setLocal(() => ctl.clear()),
-              child: Text(tr('common.clear'))),
-          const SizedBox(width: 8),
-          Expanded(
-              child: FilledButton(
-                  onPressed: () {
-                    setState(() => tagsText.text = ctl.text.trim());
-                    Navigator.pop(context);
-                  },
-                  child: Text(tr('common.done')))),
-        ]),
-      ]);
-    }));
+    final applied = await _importBarcode(
+      context,
+      name: name,
+      note: note,
+      tags: tagNames,
+    );
+    if (mounted && applied) setState(() {});
   }
 
   Future<void> ocrReceiptIntoForm() async {
-    mediumHaptic();
-    final result = await NativeBridge.recognizeReceiptFromImageResult();
-    if (!mounted) return;
-    if (showNativeBridgeFailure(context, result)) return;
-    final data = nativeJsonMap(result.value);
-    if (data['found'] != true) {
-      if (mounted) showNativeSnack(context, tr('editor.ocrNoText'));
-      return;
-    }
-    final priceText = (data['priceCandidate'] ?? '').toString();
-    final dateTextValue = (data['dateCandidate'] ?? '').toString();
-    final titleText = (data['nameCandidate'] ?? '').toString();
-    final fullText = (data['fullText'] ?? '').toString();
-    setState(() {
-      if (price.text.trim().isEmpty && priceText.isNotEmpty)
-        price.text = priceText;
-      if (purchaseDate.text.trim().isEmpty && dateTextValue.isNotEmpty)
-        purchaseDate.text = dateTextValue;
-      if (name.text.trim().isEmpty && titleText.isNotEmpty)
-        name.text = titleText.take(24);
-      tagsText.text = appendTagText(tagsText.text, tr('editor.tagReceiptOcr'));
-      note.text = appendLine(
-          note.text, '${tr('editor.ocrLabel')}：\n${fullText.take(500)}');
-    });
-    if (mounted)
-      showNativeSnack(
-          context,
-          priceText.isEmpty
-              ? tr('editor.ocrWrittenToNote')
-              : '${tr('editor.ocrPriceFilled')}：$priceText');
+    final applied = await _importReceipt(
+      context,
+      name: name,
+      price: price,
+      date: purchaseDate,
+      note: note,
+      tags: tagNames,
+      suggestToday: widget.initial == null,
+    );
+    if (mounted && applied) setState(() {});
   }
 
   void editAddon() => editAddonAt(null);
@@ -749,29 +952,59 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
     try {
       if (!(formKey.currentState?.validate() ?? false)) return;
       final parsedPurchaseDate = parseUserDateOrNull(purchaseDate.text);
-      if (parsedPurchaseDate == null) {
-        showNativeSnack(
-            context,
-            valueMode == AssetValueMode.priceless
-                ? tr('editor.invalidRecordDate')
-                : tr('editor.invalidPurchaseDate'));
+      if (widget.addon case final addon?) {
+        if (!_followParent &&
+            purchaseDate.text.trim().isNotEmpty &&
+            parsedPurchaseDate == null) {
+          showNativeSnack(context, tr('editor.invalidAddonDate'));
+          return;
+        }
+        final next = addon.copyWith(
+          name: name.text.trim(),
+          iconValue: icon.text.trim().isEmpty ? '🧩' : icon.text.trim(),
+          price: price.text.trim().isEmpty ? 0 : asDouble(price.text),
+          purchaseDate: parsedPurchaseDate,
+          clearPurchaseDate: _followParent || parsedPurchaseDate == null,
+          followParentPurchaseDate: _followParent,
+          includeInTotal: includeInTotal,
+          includeInDailyCost: includeInDailyCost,
+        );
+        final updated = await context.readStore.updateAddon(
+          widget.addonParentId!,
+          next,
+        );
+        if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+        if (!updated) {
+          showNativeSnack(context, tr('detail.assetNotFound'));
+          return;
+        }
+        Navigator.pop(context);
         return;
       }
-      final parsedRetiredAt = parseOptionalUserDate(retiredAt.text);
-      final parsedSoldAt = parseOptionalUserDate(soldAt.text);
-      final parsedTargetDate = parseOptionalUserDate(targetDate.text);
-      final parsedExpiresAt = parseOptionalUserDate(expiresAt.text);
+      if (parsedPurchaseDate == null) {
+        showNativeSnack(
+          context,
+          valueMode == AssetValueMode.priceless
+              ? tr('editor.invalidRecordDate')
+              : tr('editor.invalidPurchaseDate'),
+        );
+        return;
+      }
+      final parsedRetiredAt = parseUserDateOrNull(retiredAt.text);
+      final parsedSoldAt = parseUserDateOrNull(soldAt.text);
+      final parsedTargetDate = parseUserDateOrNull(targetDate.text);
+      final parsedExpiresAt = parseUserDateOrNull(expiresAt.text);
       final now = DateTime.now();
       final store = context.store;
       final savedStatus =
           valueMode == AssetValueMode.priceless && status == AssetStatus.sold
-              ? AssetStatus.serving
-              : status;
-      final statusDate = savedStatus == AssetStatus.retired
+          ? AssetStatus.serving
+          : status;
+      final statusDate = savedStatus.usesEndDate
           ? (parsedRetiredAt ?? dateOnly(now))
           : savedStatus == AssetStatus.sold
-              ? (parsedSoldAt ?? dateOnly(now))
-              : null;
+          ? (parsedSoldAt ?? dateOnly(now))
+          : null;
       if (statusDate != null && statusDate.isBefore(parsedPurchaseDate)) {
         showNativeSnack(context, tr('editor.dateBeforePurchase'));
         return;
@@ -797,7 +1030,6 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
         showNativeSnack(context, tr('compose.targetCustomDaysRequired'));
         return;
       }
-      final enteredTags = splitTags(tagsText.text);
       final item = Asset(
         id: widget.initial?.id ?? newId('asset'),
         name: name.text.trim().isEmpty
@@ -810,40 +1042,58 @@ class _AssetEditorPageState extends State<AssetEditorPage> {
         categoryId: categoryId,
         tagIds: const [],
         addons: valueMode == AssetValueMode.priceless ? [] : List.of(addons),
+        addonFolderSize: addonFolderSize,
         note: note.text.trim(),
         status: savedStatus,
-        includeInTotal:
-            valueMode == AssetValueMode.priceless ? false : includeInTotal,
-        includeInDailyCost:
-            valueMode == AssetValueMode.priceless ? false : includeInDailyCost,
-        retiredAt: savedStatus == AssetStatus.retired ? statusDate : null,
+        customStatus: customStatus,
+        includeInTotal: valueMode == AssetValueMode.priceless
+            ? false
+            : includeInTotal,
+        includeInDailyCost: valueMode == AssetValueMode.priceless
+            ? false
+            : includeInDailyCost,
+        retiredAt: savedStatus.usesEndDate ? statusDate : null,
         soldAt: savedStatus == AssetStatus.sold ? statusDate : null,
         soldPrice:
             savedStatus == AssetStatus.sold && soldPrice.text.trim().isNotEmpty
-                ? asDouble(soldPrice.text)
-                : null,
-        targetMode: valueMode == AssetValueMode.priceless &&
+            ? asDouble(soldPrice.text)
+            : null,
+        targetMode:
+            valueMode == AssetValueMode.priceless &&
                 targetMode == TargetMode.daily
             ? TargetMode.none
             : targetMode,
-        targetDailyCost: valueMode == AssetValueMode.priceless ||
+        targetDailyCost:
+            valueMode == AssetValueMode.priceless ||
                 targetDaily.text.trim().isEmpty
             ? null
             : asDouble(targetDaily.text),
         targetDate: targetDate.text.trim().isEmpty ? null : parsedTargetDate,
-        targetCustomDays:
-            targetDays.text.trim().isEmpty ? null : asInt(targetDays.text),
+        targetCustomDays: targetDays.text.trim().isEmpty
+            ? null
+            : asInt(targetDays.text),
         expiresAt: expiresAt.text.trim().isEmpty ? null : parsedExpiresAt,
-        remindBeforeDays:
-            remindDays.text.trim().isEmpty ? null : asInt(remindDays.text),
+        remindBeforeDays: remindDays.text.trim().isEmpty
+            ? null
+            : asInt(remindDays.text),
         createdAt: widget.initial?.createdAt ?? now,
         updatedAt: now,
       );
-      await store.upsertAssetWithTagNames(item, enteredTags);
-      if (!mounted) return;
+      await store.upsertAssetWithTagNames(item, tagNames);
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       Navigator.pop(context);
     } on DomainValidationException catch (error) {
       if (mounted) showNativeSnack(context, tr(error.firstIssue.key));
+    } on Exception {
+      if (widget.addon == null) rethrow;
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        showNativeSnack(context, tr('store.persistence.failed'));
+      }
+    } on StateError {
+      if (widget.addon == null) rethrow;
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        showNativeSnack(context, tr('store.persistence.failed'));
+      }
     } finally {
       _saving = false;
     }
@@ -855,31 +1105,38 @@ class AppField extends StatelessWidget {
   final String label;
   final bool number;
   final bool requiredField;
-  const AppField(
-      {super.key,
-      required this.controller,
-      required this.label,
-      this.number = false,
-      this.requiredField = false});
+  const AppField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.number = false,
+    this.requiredField = false,
+  });
 
   @override
   Widget build(BuildContext context) => TextFormField(
-        controller: controller,
-        keyboardType: number
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : TextInputType.text,
-        validator: (v) {
-          final text = v?.trim() ?? '';
-          if (requiredField && text.isEmpty) return tr('common.required');
-          if (number &&
-              text.isNotEmpty &&
-              !(parseUserDouble(text)?.isFinite ?? false)) {
-            return tr('common.invalidNumber');
-          }
-          return null;
-        },
-        decoration: InputDecoration(labelText: label),
-      );
+    controller: controller,
+    keyboardType: number
+        ? const TextInputType.numberWithOptions(decimal: true)
+        : TextInputType.text,
+    validator: (v) {
+      final text = v?.trim() ?? '';
+      if (requiredField && text.isEmpty) return tr('common.required');
+      if (number &&
+          text.isNotEmpty &&
+          !(parseUserDouble(text)?.isFinite ?? false)) {
+        return tr('common.invalidNumber');
+      }
+      return null;
+    },
+    decoration: InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(
+        number ? Icons.payments_outlined : Icons.edit_outlined,
+        size: 19,
+      ),
+    ),
+  );
 }
 
 enum ComposeTab { asset, wish }

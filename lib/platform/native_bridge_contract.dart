@@ -37,6 +37,7 @@ enum NativeBridgeErrorCode {
   busy,
   permissionDenied,
   insufficientStorage,
+  archiveMediaMissing,
   invalidFormat,
   modelUnavailable,
   timeout,
@@ -64,6 +65,8 @@ extension NativeBridgeErrorCodeX on NativeBridgeErrorCode {
       case 'no_space':
       case 'insufficient_storage':
         return NativeBridgeErrorCode.insufficientStorage;
+      case 'archive_media_missing':
+        return NativeBridgeErrorCode.archiveMediaMissing;
       case 'format':
       case 'invalid_format':
         return NativeBridgeErrorCode.invalidFormat;
@@ -109,6 +112,8 @@ extension NativeBridgeErrorCodeX on NativeBridgeErrorCode {
         return 'permission_denied';
       case NativeBridgeErrorCode.insufficientStorage:
         return 'insufficient_storage';
+      case NativeBridgeErrorCode.archiveMediaMissing:
+        return 'archive_media_missing';
       case NativeBridgeErrorCode.invalidFormat:
         return 'invalid_format';
       case NativeBridgeErrorCode.modelUnavailable:
@@ -184,22 +189,19 @@ class NativeBridgeResult<T> {
   final T? value;
   final NativeBridgeError? error;
 
-  const NativeBridgeResult._({
-    required this.status,
-    this.value,
-    this.error,
-  });
+  const NativeBridgeResult._({required this.status, this.value, this.error});
 
   const NativeBridgeResult.success([T? value])
-      : this._(status: NativeBridgeStatus.success, value: value);
+    : this._(status: NativeBridgeStatus.success, value: value);
 
   const NativeBridgeResult.cancelled()
-      : this._(
-            status: NativeBridgeStatus.cancelled,
-            error: const NativeBridgeError(NativeBridgeErrorCode.cancelled));
+    : this._(
+        status: NativeBridgeStatus.cancelled,
+        error: const NativeBridgeError(NativeBridgeErrorCode.cancelled),
+      );
 
   const NativeBridgeResult.failure(NativeBridgeError error)
-      : this._(status: NativeBridgeStatus.failure, error: error);
+    : this._(status: NativeBridgeStatus.failure, error: error);
 
   bool get isSuccess => status == NativeBridgeStatus.success;
   bool get isCancelled => status == NativeBridgeStatus.cancelled;

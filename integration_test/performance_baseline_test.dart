@@ -20,33 +20,36 @@ void definePerformanceBaselineTests() {
   var persistedJson = '';
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(storageChannel, (call) async {
-    switch (call.method) {
-      case 'saveJson':
-        persistedJson =
-            (call.arguments as Map<Object?, Object?>)['json'] as String;
-        return true;
-      case 'loadJson':
-        return {
-          'status': persistedJson.trim().isEmpty ? 'empty' : 'success',
-          'json': persistedJson,
-          if (persistedJson.trim().isNotEmpty)
-            'lastValidatedJson': persistedJson,
-        };
-      case 'markValidated':
-        return true;
-    }
-    return null;
-  });
+        switch (call.method) {
+          case 'saveJson':
+            persistedJson =
+                (call.arguments as Map<Object?, Object?>)['json'] as String;
+            return true;
+          case 'loadJson':
+            return {
+              'status': persistedJson.trim().isEmpty ? 'empty' : 'success',
+              'json': persistedJson,
+              if (persistedJson.trim().isNotEmpty)
+                'lastValidatedJson': persistedJson,
+            };
+          case 'markValidated':
+            return true;
+        }
+        return null;
+      });
   const nativeChannel = MethodChannel('valora/native');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(nativeChannel, (call) async {
-    if (call.method == 'getInitialIntentInfo') {
-      return <String, dynamic>{'status': 'success', 'data': ''};
-    }
-    return <String, dynamic>{'status': 'success', 'data': true};
-  });
+        if (call.method == 'getInitialIntentInfo') {
+          return <String, dynamic>{'status': 'success', 'data': ''};
+        }
+        return <String, dynamic>{'status': 'success', 'data': true};
+      });
 
   testWidgets('Valora reproducible performance baseline', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final records = <Map<String, dynamic>>[];
     for (final scale in _selectedScales()) {
       final dataset = ValoraPerformanceDataset(scale: scale);
@@ -59,16 +62,10 @@ void definePerformanceBaselineTests() {
       );
       configureRuntimeSettings(store.settings);
 
-      await _measure(
-        tester,
-        dataset,
-        'cold_start',
-        records,
-        () async {
-          await tester.pumpWidget(_harness(store));
-          await _pumpStable(tester);
-        },
-      );
+      await _measure(tester, dataset, 'cold_start', records, () async {
+        await tester.pumpWidget(_harness(store));
+        await _pumpStable(tester);
+      });
       await _measure(
         tester,
         dataset,
@@ -81,7 +78,7 @@ void definePerformanceBaselineTests() {
         dataset,
         'continuous_search_and_clear',
         records,
-        () => _searchAndClear(tester),
+        () => _searchAndClear(tester, store),
       );
       await _measure(
         tester,
@@ -102,7 +99,7 @@ void definePerformanceBaselineTests() {
         dataset,
         'settings_slider',
         records,
-        () => _dragSettingsSliders(tester),
+        () => _dragSettingsSliders(tester, store),
       );
       await _measure(
         tester,
@@ -127,6 +124,12 @@ void definePerformanceBaselineTests() {
       );
     }
     expect(records, isNotEmpty);
+    final failed = records.where((record) {
+      final counters = record['counters'] as Map;
+      return counters.containsKey('error') ||
+          counters['frameworkExceptionCount'] != 0;
+    });
+    expect(failed, isEmpty, reason: 'Every benchmark interaction must run.');
   });
 }
 
@@ -140,25 +143,24 @@ List<ValoraBenchmarkScale> _selectedScales() {
 }
 
 Widget _harness(AppStore store) => AppScope(
-      store: store,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        locale:
-            const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-        localizationsDelegates: const [
-          AppLocalizationsDelegate(),
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [
-          Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
-          Locale('en'),
-        ],
-        theme: buildAppTheme(Brightness.light),
-        home: const ShellPage(),
-      ),
-    );
+  store: store,
+  child: MaterialApp(
+    debugShowCheckedModeBanner: false,
+    locale: const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    localizationsDelegates: const [
+      AppLocalizationsDelegate(),
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: const [
+      Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      Locale('en'),
+    ],
+    theme: buildAppTheme(Brightness.light),
+    home: const ShellPage(),
+  ),
+);
 
 Future<void> _measure(
   WidgetTester tester,
@@ -194,16 +196,19 @@ Future<void> _measure(
       .map((timing) => timing.rasterDuration.inMicroseconds / 1000)
       .toList();
   final missed = frames
-      .where((timing) =>
-          timing.buildDuration.inMicroseconds > 16667 ||
-          timing.rasterDuration.inMicroseconds > 16667)
+      .where(
+        (timing) =>
+            timing.buildDuration.inMicroseconds > 16667 ||
+            timing.rasterDuration.inMicroseconds > 16667,
+      )
       .length;
   final record = ValoraBenchmarkRecord(
     scenario: scenario,
     dataset: dataset.scale.name,
     metrics: {
-      'wall_ms': ValoraBenchmarkSummary.fromValues(
-          [stopwatch.elapsedMicroseconds / 1000]),
+      'wall_ms': ValoraBenchmarkSummary.fromValues([
+        stopwatch.elapsedMicroseconds / 1000,
+      ]),
       'ui_ms': ValoraBenchmarkSummary.fromValues(ui),
       'raster_ms': ValoraBenchmarkSummary.fromValues(raster),
     },
@@ -227,10 +232,7 @@ Future<void> _measure(
   print(jsonEncode(map));
 }
 
-void _drainFrameworkExceptions(
-  WidgetTester tester,
-  List<String> destination,
-) {
+void _drainFrameworkExceptions(WidgetTester tester, List<String> destination) {
   for (var index = 0; index < 64; index++) {
     final exception = tester.takeException();
     if (exception == null) return;
@@ -245,18 +247,29 @@ Future<void> _scrollHomeModes(WidgetTester tester) async {
     'HomeViewMode.list',
     'HomeViewMode.sticker',
   ]) {
-    final filter = find.byIcon(Icons.keyboard_arrow_down_rounded).first;
-    if (filter.evaluate().isEmpty) continue;
-    await tester.tap(filter);
+    final scrollable = find
+        .descendant(
+          of: find.byKey(const PageStorageKey<String>('valora.home')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final position = tester.state<ScrollableState>(scrollable).position;
+    position.jumpTo(position.minScrollExtent);
     await _pumpStable(tester);
-    final choice = find.text(tr(mode));
-    if (choice.evaluate().isNotEmpty) await tester.tap(choice.last);
-    final done = find.text(tr('common.done'));
-    if (done.evaluate().isNotEmpty) await tester.tap(done.last);
-    await _pumpStable(tester);
+    final sort = find.byTooltip(tr('home.sortAndDisplayStyle'));
+    await tester.ensureVisible(sort);
+    await tester.tap(sort);
+    await _pumpStable(tester, frames: 8);
+    final choice = find.widgetWithText(ChoiceChip, tr(mode));
+    await tester.ensureVisible(choice);
+    await tester.tap(choice);
+    await tester.pump();
+    expect(tester.widget<ChoiceChip>(choice).selected, isTrue);
+    final done = find.widgetWithText(FilledButton, tr('common.done'));
+    await tester.ensureVisible(done);
+    await tester.tap(done);
+    await _pumpStable(tester, frames: 8);
     for (var index = 0; index < 6; index++) {
-      final scrollable = find.byType(Scrollable).first;
-      if (scrollable.evaluate().isEmpty) break;
       await tester.fling(
         scrollable,
         const Offset(0, -480),
@@ -265,6 +278,8 @@ Future<void> _scrollHomeModes(WidgetTester tester) async {
       );
       await tester.pump(const Duration(milliseconds: 80));
     }
+    position.jumpTo(position.minScrollExtent);
+    await _pumpStable(tester);
   }
 }
 
@@ -274,74 +289,112 @@ Future<void> _pumpStable(WidgetTester tester, {int frames = 4}) async {
   }
 }
 
-Future<void> _searchAndClear(WidgetTester tester) async {
-  final search = find.byIcon(Icons.search_rounded).first;
-  if (search.evaluate().isEmpty) return;
+Future<void> _searchAndClear(WidgetTester tester, AppStore store) async {
+  final search = find.byTooltip(tr('home.searchTitle'));
   await tester.tap(search);
-  await _pumpStable(tester);
+  await _pumpStable(tester, frames: 8);
   final field = find.byType(TextField).last;
-  if (field.evaluate().isNotEmpty) {
-    await tester.enterText(field, 'benchmark');
-    await tester.enterText(field, 'benchmark asset 1');
-  }
-  final clear = find.text(tr('home.clearSearch'));
-  if (clear.evaluate().isNotEmpty) await tester.tap(clear);
-  final done = find.text(tr('common.done'));
-  if (done.evaluate().isNotEmpty) await tester.tap(done.last);
-  await _pumpStable(tester);
+  await tester.enterText(field, 'benchmark');
+  await tester.enterText(field, 'benchmark asset 1');
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await _pumpStable(tester, frames: 8);
+  expect(store.query, 'benchmark asset 1');
+
+  await tester.tap(search);
+  await _pumpStable(tester, frames: 8);
+  await tester.enterText(field, '');
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await _pumpStable(tester, frames: 8);
+  expect(store.query, isEmpty);
+}
+
+Future<void> _tapDockTab(WidgetTester tester, String labelKey) {
+  final label = tr(labelKey);
+  final item = find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.label == label,
+  );
+  expect(item, findsOneWidget);
+  return tester.tapAt(tester.getCenter(item));
 }
 
 Future<void> _roundTripTabs(WidgetTester tester) async {
-  final icons = [
-    Icons.shopping_bag_rounded,
-    Icons.pie_chart_rounded,
-    Icons.settings_rounded,
-    Icons.home_rounded,
+  const tabs = [
+    'dock.wishes',
+    'dock.analytics',
+    'dock.settings',
+    'dock.assets',
   ];
   for (var cycle = 0; cycle < 10; cycle++) {
-    for (final icon in icons) {
-      final finder = find.byIcon(icon).last;
-      if (finder.evaluate().isEmpty) continue;
-      await tester.tap(finder);
+    for (final tab in tabs) {
+      await _tapDockTab(tester, tab);
       await tester.pump(const Duration(milliseconds: 90));
     }
   }
-  await _pumpStable(tester);
+  await _pumpStable(tester, frames: 8);
+  final page = tester.widget<PageView>(find.byType(PageView)).controller!.page;
+  expect(page, 0);
 }
 
 Future<void> _openAnalyticsAndScroll(WidgetTester tester) async {
-  final analytics = find.byIcon(Icons.pie_chart_rounded).last;
-  if (analytics.evaluate().isEmpty) return;
-  await tester.tap(analytics);
-  await _pumpStable(tester);
+  await _tapDockTab(tester, 'dock.analytics');
+  await _pumpStable(tester, frames: 8);
+  if (find.text(tr('analytics.noAssets')).evaluate().isNotEmpty) {
+    expect(find.text(tr('home.addAsset')), findsOneWidget);
+    await _tapDockTab(tester, 'dock.assets');
+    return;
+  }
+  await tester.tap(find.text(tr('analytics.netCost')));
+  await _pumpStable(tester, frames: 8);
+  expect(find.text(tr('analytics.coreMetricsDetail')), findsOneWidget);
+  await tester.binding.handlePopRoute();
+  await _pumpStable(tester, frames: 8);
+
+  final scrollable = find
+      .descendant(
+        of: find.byKey(const PageStorageKey<String>('valora.analytics')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
   for (var index = 0; index < 8; index++) {
-    final scrollable = find.byType(Scrollable).last;
-    if (scrollable.evaluate().isEmpty) break;
-    await tester.fling(
-      scrollable,
-      const Offset(0, -420),
-      900,
-      warnIfMissed: false,
-    );
+    await tester.fling(scrollable, const Offset(0, -420), 900);
     await tester.pump(const Duration(milliseconds: 100));
   }
-  final home = find.byIcon(Icons.home_rounded).last;
-  if (home.evaluate().isNotEmpty) await tester.tap(home);
-  await _pumpStable(tester);
+  await _tapDockTab(tester, 'dock.assets');
+  await _pumpStable(tester, frames: 8);
 }
 
-Future<void> _dragSettingsSliders(WidgetTester tester) async {
-  final settings = find.byIcon(Icons.settings_rounded).last;
-  if (settings.evaluate().isEmpty) return;
-  await tester.tap(settings);
-  await _pumpStable(tester);
-  for (final slider in find.byType(Slider).evaluate()) {
-    await tester.drag(find.byWidget(slider.widget), const Offset(80, 0));
-    await tester.pump(const Duration(milliseconds: 60));
+Future<void> _dragSettingsSliders(WidgetTester tester, AppStore store) async {
+  await _tapDockTab(tester, 'dock.settings');
+  await _pumpStable(tester, frames: 8);
+  await tester.tap(find.byKey(const ValueKey('settings.appearance')));
+  await _pumpStable(tester, frames: 8);
+
+  final mode = find.widgetWithText(SettingRow, tr('settings.glassEffect'));
+  Future<void> chooseGlassMode(GlassEffectMode value) async {
+    await tester.ensureVisible(mode);
+    await _pumpStable(tester, frames: 8);
+    await tester.tap(mode);
+    await _pumpStable(tester, frames: 8);
+    await tester.tap(find.text(value.localizedLabel).last);
+    await _pumpStable(tester, frames: 8);
+    expect(store.settings.glassEffectMode, value);
   }
-  final home = find.byIcon(Icons.home_rounded).last;
-  if (home.evaluate().isNotEmpty) await tester.tap(home);
-  await _pumpStable(tester);
+
+  await chooseGlassMode(GlassEffectMode.liquid);
+  final slider = find.byType(Slider);
+  expect(slider, findsOneWidget);
+  final initial = store.settings.liquidGlassSoftness;
+  await tester.ensureVisible(slider);
+  await _pumpStable(tester, frames: 8);
+  await tester.drag(slider, Offset(initial < .8 ? 80 : -80, 0));
+  await tester.pump(const Duration(milliseconds: 60));
+  expect(store.settings.liquidGlassSoftness, isNot(initial));
+
+  await chooseGlassMode(GlassEffectMode.classic);
+  await tester.binding.handlePopRoute();
+  await _pumpStable(tester, frames: 8);
+  await _tapDockTab(tester, 'dock.assets');
+  await _pumpStable(tester, frames: 8);
 }
 
 Future<void> _mutateAndPersist(AppStore store) async {
@@ -355,17 +408,21 @@ Future<void> _mutateAndPersist(AppStore store) async {
 }
 
 Future<void> _importArchive(
-    AppStore store, ValoraPerformanceDataset dataset) async {
+  AppStore store,
+  ValoraPerformanceDataset dataset,
+) async {
   final json = dataset.toJson(
-      targetBytes: dataset.scale.archiveTargetBytes ?? 10 * 1024 * 1024);
+    targetBytes: dataset.scale.archiveTargetBytes ?? 10 * 1024 * 1024,
+  );
   store.importMap(Map<String, dynamic>.from(jsonDecode(json) as Map));
 }
 
 Future<void> _adjustStickerParameters(AppStore store) async {
   for (var index = 0; index < 80; index++) {
     store.settings = store.settings.copyWith(
-        liquidGlassSoftness: (index % 100) / 100,
-        homeMetaFontScale: 1 + (index % 10) / 100);
+      liquidGlassSoftness: (index % 100) / 100,
+      homeMetaFontScale: 1 + (index % 10) / 100,
+    );
     store.notifyListeners();
   }
 }

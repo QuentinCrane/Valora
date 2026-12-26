@@ -29,31 +29,43 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
     final target = next.clamp(0, _pageCount - 1).toInt();
     if (target == _index) return;
     selectionHaptic();
-    _pageController.animateToPage(
-      target,
-      duration: valoraMotionDuration(
-        context,
-        const Duration(milliseconds: 380),
-        reduced: const Duration(milliseconds: 230),
-      ),
-      curve: Curves.easeOutCubic,
-    );
-    setState(() => _index = target);
+    final duration = _ValoraMotion.spatial(context, _ValoraMotion.onboarding);
+    if (duration == Duration.zero) {
+      _pageController.jumpToPage(target);
+    } else {
+      _pageController.animateToPage(
+        target,
+        duration: duration,
+        curve: _ValoraMotion.ease,
+      );
+    }
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish({bool createAsset = false}) async {
     if (_finishing) return;
     _finishing = true;
     final store = context.readStore;
+    final navigator = Navigator.of(context);
     await store.updateSettings(store.settings.copyWith(welcomeCompleted: true));
-    // The StoreSelector around MaterialApp rebuilds on the settings change and
-    // swaps this page for ShellPage; nothing else to do here.
+    if (createAsset && navigator.mounted) {
+      navigator.push(
+        softRoute<void>(const ComposePage(initialTab: ComposeTab.asset)),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final dark = context.isDark;
-    final motion = valoraMotionTier(context) != ValoraMotionTier.off;
+    final dot = BoxDecoration(
+      color: dark
+          ? Colors.white.withValues(alpha: .22)
+          : Colors.black.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(999),
+    );
+    final physicalIndex = Directionality.of(context) == TextDirection.rtl
+        ? _pageCount - 1 - _index
+        : _index;
     return GradientScaffold(
       child: SafeArea(
         child: Column(
@@ -103,33 +115,52 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                       Expanded(
                         child: Semantics(
                           label: tr('onboarding.pageIndicator'),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              for (var i = 0; i < _pageCount; i++)
-                                AnimatedContainer(
-                                  duration: motion
-                                      ? const Duration(milliseconds: 260)
-                                      : Duration.zero,
-                                  curve: Curves.easeOutCubic,
-                                  margin:
-                                      const EdgeInsets.symmetric(horizontal: 4),
-                                  width: i == _index ? 24 : 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: i == _index
-                                        ? (dark
-                                            ? const Color(0xFF8FD4FF)
-                                            : kBrandStrong)
-                                        : (dark
-                                            ? Colors.white
-                                                .withValues(alpha: .22)
-                                            : Colors.black
-                                                .withValues(alpha: .14)),
-                                    borderRadius: BorderRadius.circular(999),
+                          value: '${_index + 1} / $_pageCount',
+                          child: Center(
+                            child: SizedBox(
+                              width: _pageCount * 24,
+                              height: 8,
+                              child: Stack(
+                                children: [
+                                  Row(
+                                    children: [
+                                      for (var i = 0; i < _pageCount; i++)
+                                        Expanded(
+                                          child: Center(
+                                            child: Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: dot,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                ),
-                            ],
+                                  _ValoraGlidingIndicator(
+                                    bounds: Rect.fromLTWH(
+                                      physicalIndex * 24,
+                                      0,
+                                      24,
+                                      8,
+                                    ),
+                                    duration: _ValoraMotion.spatial(
+                                      context,
+                                      _ValoraMotion.selection,
+                                    ),
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: dark
+                                            ? const Color(0xFF8FD4FF)
+                                            : kBrandStrong,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -143,22 +174,30 @@ class _OnboardingFlowPageState extends State<OnboardingFlowPage> {
                         _goTo(_index + 1);
                       } else {
                         mediumHaptic();
-                        _finish();
+                        _finish(createAsset: true);
                       }
                     },
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(52),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18)),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                     ),
                     child: Text(
                       _index < _pageCount - 1
                           ? tr('onboarding.next')
-                          : tr('onboarding.start'),
+                          : tr('onboarding.create'),
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
+                  if (_index == _pageCount - 1)
+                    TextButton(
+                      onPressed: () => _finish(),
+                      child: Text(tr('onboarding.start')),
+                    ),
                 ],
               ),
             ),
@@ -197,61 +236,63 @@ class _OnboardingWelcomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = context.isDark;
-    return _OnboardingPageShell(children: [
-      const LogoMark(size: 108),
-      const SizedBox(height: 26),
-      Text(
-        tr('onboarding.welcome.title'),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w700,
-          height: 1.25,
-          color: dark ? Colors.white : kText,
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        tr('onboarding.welcome.slogan'),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          height: 1.5,
-          color: dark ? const Color(0xFF8FD4FF) : kBrandStrong,
-        ),
-      ),
-      const SizedBox(height: 14),
-      Text(
-        tr('onboarding.welcome.desc'),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 14,
-          height: 1.6,
-          color: dark ? Colors.white.withValues(alpha: .66) : kMuted,
-        ),
-      ),
-      const SizedBox(height: 22),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          _OnboardingPill(
-            icon: Icons.verified_user_rounded,
-            label: tr('onboarding.pill.local'),
+    return _OnboardingPageShell(
+      children: [
+        const LogoMark(size: 108),
+        const SizedBox(height: 26),
+        Text(
+          tr('onboarding.welcome.title'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            height: 1.25,
+            color: dark ? Colors.white : kText,
           ),
-          _OnboardingPill(
-            icon: Icons.person_off_rounded,
-            label: tr('onboarding.pill.noAccount'),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          tr('onboarding.welcome.slogan'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            height: 1.5,
+            color: dark ? const Color(0xFF8FD4FF) : kBrandStrong,
           ),
-          _OnboardingPill(
-            icon: Icons.lock_rounded,
-            label: tr('onboarding.pill.private'),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          tr('onboarding.welcome.desc'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.6,
+            color: dark ? Colors.white.withValues(alpha: .66) : kMuted,
           ),
-        ],
-      ),
-    ]);
+        ),
+        const SizedBox(height: 22),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _OnboardingPill(
+              icon: Icons.verified_user_rounded,
+              label: tr('onboarding.pill.local'),
+            ),
+            _OnboardingPill(
+              icon: Icons.person_off_rounded,
+              label: tr('onboarding.pill.noAccount'),
+            ),
+            _OnboardingPill(
+              icon: Icons.lock_rounded,
+              label: tr('onboarding.pill.private'),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -279,8 +320,11 @@ class _OnboardingPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon,
-              size: 15, color: dark ? const Color(0xFF8FD4FF) : kBrandStrong),
+          Icon(
+            icon,
+            size: 15,
+            color: dark ? const Color(0xFF8FD4FF) : kBrandStrong,
+          ),
           const SizedBox(width: 6),
           Text(
             label,
@@ -303,85 +347,91 @@ class _OnboardingConceptPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = context.isDark;
     final curveColor = dark ? const Color(0xFF8FD4FF) : kBrandStrong;
-    return _OnboardingPageShell(children: [
-      Text(
-        tr('onboarding.concept.title'),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          height: 1.3,
-          color: dark ? Colors.white : kText,
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        tr('onboarding.concept.desc'),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 14,
-          height: 1.6,
-          color: dark ? Colors.white.withValues(alpha: .66) : kMuted,
-        ),
-      ),
-      const SizedBox(height: 22),
-      Container(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-        decoration: BoxDecoration(
-          color: dark ? kCardDark : Colors.white,
-          borderRadius: BorderRadius.circular(kRadiusLg),
-          border: Border.all(
-            color: dark
-                ? Colors.white.withValues(alpha: .10)
-                : Colors.black.withValues(alpha: .06),
+    return _OnboardingPageShell(
+      children: [
+        Text(
+          tr('onboarding.concept.title'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            height: 1.3,
+            color: dark ? Colors.white : kText,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: dark ? .24 : .06),
-              blurRadius: 26,
-              offset: const Offset(0, 12),
-            ),
-          ],
         ),
-        child: Column(
-          children: [
-            Semantics(
-              label: tr('onboarding.concept.chart'),
-              child: SizedBox(
-                height: 108,
-                width: double.infinity,
-                child: CustomPaint(
-                  painter: _OnboardingValueTrailPainter(color: curveColor),
+        const SizedBox(height: 12),
+        Text(
+          tr('onboarding.concept.desc'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.6,
+            color: dark ? Colors.white.withValues(alpha: .66) : kMuted,
+          ),
+        ),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+          decoration: BoxDecoration(
+            color: dark ? kCardDark : Colors.white,
+            borderRadius: BorderRadius.circular(kRadiusLg),
+            border: Border.all(
+              color: dark
+                  ? Colors.white.withValues(alpha: .10)
+                  : Colors.black.withValues(alpha: .06),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? .24 : .06),
+                blurRadius: 26,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Semantics(
+                label: tr('onboarding.concept.chart'),
+                child: SizedBox(
+                  height: 108,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _OnboardingValueTrailPainter(color: curveColor),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.lightbulb_rounded,
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.lightbulb_rounded,
                     size: 18,
                     color: dark
                         ? const Color(0xFFFFD98A)
-                        : const Color(0xFFE8A13C)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr('onboarding.concept.example'),
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.55,
-                      color: dark ? Colors.white.withValues(alpha: .78) : kText,
+                        : const Color(0xFFE8A13C),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tr('onboarding.concept.example'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.55,
+                        color: dark
+                            ? Colors.white.withValues(alpha: .78)
+                            : kText,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-          ],
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -405,12 +455,7 @@ class _OnboardingValueTrailPainter extends CustomPainter {
         size.width * .62,
         size.height * .52,
       )
-      ..quadraticBezierTo(
-        size.width * .86,
-        size.height * .68,
-        end.dx,
-        end.dy,
-      );
+      ..quadraticBezierTo(size.width * .86, size.height * .68, end.dx, end.dy);
 
     final fill = Path()
       ..addPath(path, Offset.zero)
@@ -420,11 +465,10 @@ class _OnboardingValueTrailPainter extends CustomPainter {
     canvas.drawPath(
       fill,
       Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(0, 0),
-          Offset(0, size.height),
-          [color.withValues(alpha: .16), color.withValues(alpha: .01)],
-        ),
+        ..shader = ui.Gradient.linear(Offset(0, 0), Offset(0, size.height), [
+          color.withValues(alpha: .16),
+          color.withValues(alpha: .01),
+        ]),
     );
 
     canvas.drawPath(
@@ -433,21 +477,16 @@ class _OnboardingValueTrailPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
-        ..shader = ui.Gradient.linear(
-          start,
-          end,
-          [color, color.withValues(alpha: .55)],
-        ),
+        ..shader = ui.Gradient.linear(start, end, [
+          color,
+          color.withValues(alpha: .55),
+        ]),
     );
 
     final dotPaint = Paint()..color = color;
     canvas.drawCircle(start, 4.5, dotPaint);
     canvas.drawCircle(end, 4.5, dotPaint);
-    canvas.drawCircle(
-      end,
-      9,
-      Paint()..color = color.withValues(alpha: .22),
-    );
+    canvas.drawCircle(end, 9, Paint()..color = color.withValues(alpha: .22));
   }
 
   @override
@@ -461,52 +500,51 @@ class _OnboardingFeaturesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = context.isDark;
-    return _OnboardingPageShell(children: [
-      Text(
-        tr('onboarding.features.title'),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          height: 1.3,
-          color: dark ? Colors.white : kText,
+    return _OnboardingPageShell(
+      children: [
+        Text(
+          tr('onboarding.features.title'),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            height: 1.3,
+            color: dark ? Colors.white : kText,
+          ),
         ),
-      ),
-      const SizedBox(height: 22),
-      Column(
-        children: [
-          _OnboardingFeatureCard(
-            icon: Icons.home_rounded,
-            color: const Color(0xFF7CC6F2),
-            title: tr('onboarding.features.assets'),
-            desc: tr('onboarding.features.assetsDesc'),
-          ),
-          _OnboardingFeatureCard(
-            icon: Icons.shopping_bag_rounded,
-            color: const Color(0xFFFFB27C),
-            title: tr('onboarding.features.wishes'),
-            desc: tr('onboarding.features.wishesDesc'),
-          ),
-          _OnboardingFeatureCard(
-            icon: Icons.pie_chart_rounded,
-            color: const Color(0xFF9F8FF4),
-            title: tr('onboarding.features.analytics'),
-            desc: tr('onboarding.features.analyticsDesc'),
-          ),
-          _OnboardingFeatureCard(
-            icon: Icons.settings_rounded,
-            color: const Color(0xFF7ED49A),
-            title: tr('onboarding.features.settings'),
-            desc: tr('onboarding.features.settingsDesc'),
-          ),
-        ]
-            .map((card) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: card,
-                ))
-            .toList(),
-      ),
-    ]);
+        const SizedBox(height: 22),
+        Column(
+          children:
+              [
+                    _OnboardingFeatureCard(
+                      icon: Icons.edit_outlined,
+                      color: const Color(0xFF7CC6F2),
+                      title: tr('onboarding.record.title'),
+                      desc: tr('onboarding.record.desc'),
+                    ),
+                    _OnboardingFeatureCard(
+                      icon: Icons.receipt_long_outlined,
+                      color: const Color(0xFFFFB27C),
+                      title: tr('onboarding.receipt.title'),
+                      desc: tr('onboarding.receipt.desc'),
+                    ),
+                    _OnboardingFeatureCard(
+                      icon: Icons.crop_rounded,
+                      color: const Color(0xFF9F8FF4),
+                      title: tr('onboarding.cover.title'),
+                      desc: tr('onboarding.cover.desc'),
+                    ),
+                  ]
+                  .map(
+                    (card) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: card,
+                    ),
+                  )
+                  .toList(),
+        ),
+      ],
+    );
   }
 }
 

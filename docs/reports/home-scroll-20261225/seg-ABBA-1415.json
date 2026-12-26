@@ -1,0 +1,298 @@
+[
+  {
+    "r": 0,
+    "label": "A",
+    "rows": [
+      {
+        "mode": "classic",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -8.0
+        ],
+        "n": 240,
+        "rasterP50": 14946,
+        "rasterP95": 26440,
+        "uiP95": 9312,
+        "over16": 68
+      },
+      {
+        "mode": "classic",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 256,
+        "rasterP50": 13070,
+        "rasterP95": 17161,
+        "uiP95": 6570,
+        "over16": 20
+      },
+      {
+        "mode": "liquid",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -4.000160000000001
+        ],
+        "n": 254,
+        "rasterP50": 15281,
+        "rasterP95": 19335,
+        "uiP95": 5318,
+        "over16": 60
+      },
+      {
+        "mode": "liquid",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 257,
+        "rasterP50": 13404,
+        "rasterP95": 16837,
+        "uiP95": 6666,
+        "over16": 14
+      }
+    ]
+  },
+  {
+    "r": 1,
+    "label": "B",
+    "rows": [
+      {
+        "mode": "classic",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -4.000160000000001
+        ],
+        "n": 238,
+        "rasterP50": 15024,
+        "rasterP95": 22868,
+        "uiP95": 9898,
+        "over16": 76
+      },
+      {
+        "mode": "classic",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 238,
+        "rasterP50": 13882,
+        "rasterP95": 21714,
+        "uiP95": 17241,
+        "over16": 43
+      },
+      {
+        "mode": "liquid",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -8.0
+        ],
+        "n": 229,
+        "rasterP50": 16132,
+        "rasterP95": 25500,
+        "uiP95": 7790,
+        "over16": 104
+      },
+      {
+        "mode": "liquid",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 256,
+        "rasterP50": 13885,
+        "rasterP95": 17311,
+        "uiP95": 6614,
+        "over16": 20
+      }
+    ]
+  },
+  {
+    "r": 2,
+    "label": "B",
+    "rows": [
+      {
+        "mode": "classic",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -8.0
+        ],
+        "n": 255,
+        "rasterP50": 14823,
+        "rasterP95": 18733,
+        "uiP95": 5761,
+        "over16": 38
+      },
+      {
+        "mode": "classic",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 257,
+        "rasterP50": 13141,
+        "rasterP95": 16934,
+        "uiP95": 9695,
+        "over16": 15
+      },
+      {
+        "mode": "liquid",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -8.0
+        ],
+        "n": 257,
+        "rasterP50": 14694,
+        "rasterP95": 17405,
+        "uiP95": 2355,
+        "over16": 30
+      },
+      {
+        "mode": "liquid",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 257,
+        "rasterP50": 2013,
+        "rasterP95": 3076,
+        "uiP95": 3050,
+        "over16": 0
+      }
+    ]
+  },
+  {
+    "r": 3,
+    "label": "A",
+    "rows": [
+      {
+        "mode": "classic",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -8.0
+        ],
+        "n": 257,
+        "rasterP50": 16220,
+        "rasterP95": 17975,
+        "uiP95": 3173,
+        "over16": 89
+      },
+      {
+        "mode": "classic",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 257,
+        "rasterP50": 2047,
+        "rasterP95": 3623,
+        "uiP95": 3429,
+        "over16": 0
+      },
+      {
+        "mode": "liquid",
+        "segment": "near",
+        "offsets": [
+          0.0,
+          48.0
+        ],
+        "pillY": [
+          40.0,
+          -8.0
+        ],
+        "n": 253,
+        "rasterP50": 16194,
+        "rasterP95": 19916,
+        "uiP95": 3573,
+        "over16": 88
+      },
+      {
+        "mode": "liquid",
+        "segment": "far",
+        "offsets": [
+          400.0,
+          448.0
+        ],
+        "pillY": [
+          -360.0,
+          -408.0
+        ],
+        "n": 257,
+        "rasterP50": 2136,
+        "rasterP95": 3741,
+        "uiP95": 3758,
+        "over16": 0
+      }
+    ]
+  }
+]

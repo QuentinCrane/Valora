@@ -6,6 +6,15 @@ When redistributing Valora source code or APK builds, keep this file together
 with the project files. The notices below are included to preserve the
 copyright and license notices required by the upstream packages.
 
+## OkHttp and Okio
+
+- Packages: `com.squareup.okhttp3:okhttp` 5.5.1 and its Okio dependency.
+- Purpose in Valora: creating missing WebDAV collections during background backup.
+- License: Apache License, Version 2.0; the license text is in the project
+  [LICENSE](LICENSE) file.
+- Copyright: Square, Inc. and the respective project contributors.
+- Sources: https://github.com/square/okhttp and https://github.com/square/okio
+
 ## liquid_glass_easy
 
 - Package: `liquid_glass_easy`
@@ -56,7 +65,7 @@ SOFTWARE.
 ## intl
 
 - Package: `intl`
-- Version used by Valora: `0.20.2`
+- Version used by Valora: `0.20.3`
 - Package page: https://pub.dev/packages/intl
 - Purpose in Valora: locale-aware date, number, and currency formatting.
 - License: BSD 3-Clause

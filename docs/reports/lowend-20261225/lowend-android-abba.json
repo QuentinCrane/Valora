@@ -1,0 +1,382 @@
+[
+  {
+    "run": 1,
+    "phase": "before",
+    "samples": [
+      {
+        "phase": "before",
+        "scenario": "cpu",
+        "assets": 32,
+        "recovery": 16,
+        "samples": 5,
+        "trendUs": [
+          13293,
+          15108,
+          13792,
+          12432,
+          13610
+        ],
+        "netUs": [
+          2370,
+          1536,
+          1696,
+          1881,
+          1674
+        ],
+        "snapshotUs": [
+          17454,
+          18297,
+          15949,
+          15943,
+          17351
+        ],
+        "rssBytes": 214863872,
+        "checksum": 202762.75769830524
+      },
+      {
+        "phase": "before",
+        "scenario": "cpu",
+        "assets": 80,
+        "recovery": 40,
+        "samples": 5,
+        "trendUs": [
+          180366,
+          149472,
+          127086,
+          149677,
+          149671
+        ],
+        "netUs": [
+          29348,
+          24818,
+          16375,
+          23443,
+          22510
+        ],
+        "snapshotUs": [
+          189768,
+          191971,
+          154466,
+          173079,
+          148676
+        ],
+        "rssBytes": 221679616,
+        "checksum": 622719.2679911125
+      },
+      {
+        "phase": "before",
+        "scenario": "home_entry_and_scroll",
+        "firstFrameUs": 67452,
+        "scrollPositions": 1,
+        "frames": 307,
+        "uiP95Us": 5827,
+        "rasterP95Us": 17811,
+        "over60": 38,
+        "rssDeltaBytes": 23465984
+      },
+      {
+        "phase": "before",
+        "scenario": "analytics_entry_and_scroll",
+        "firstFrameUs": 40141,
+        "scrollPositions": 0,
+        "frames": 1,
+        "uiP95Us": 253,
+        "rasterP95Us": 44813,
+        "over60": 1,
+        "rssDeltaBytes": 655360
+      },
+      {
+        "phase": "before",
+        "scenario": "idle5s",
+        "frameCount": 0,
+        "rssBytes": 250552320,
+        "date": "2026-12-25T05:07:34.848895"
+      }
+    ]
+  },
+  {
+    "run": 2,
+    "phase": "after",
+    "samples": [
+      {
+        "phase": "after",
+        "scenario": "cpu",
+        "assets": 32,
+        "recovery": 16,
+        "samples": 5,
+        "trendUs": [
+          799,
+          1341,
+          1855,
+          979,
+          829
+        ],
+        "netUs": [
+          94,
+          457,
+          135,
+          130,
+          115
+        ],
+        "snapshotUs": [
+          5709,
+          7029,
+          7768,
+          7146,
+          9042
+        ],
+        "rssBytes": 211406848,
+        "checksum": 202762.75769830524
+      },
+      {
+        "phase": "after",
+        "scenario": "cpu",
+        "assets": 80,
+        "recovery": 40,
+        "samples": 5,
+        "trendUs": [
+          5710,
+          1486,
+          1638,
+          1969,
+          2004
+        ],
+        "netUs": [
+          4553,
+          277,
+          183,
+          173,
+          237
+        ],
+        "snapshotUs": [
+          13289,
+          13517,
+          4617,
+          5308,
+          3218
+        ],
+        "rssBytes": 212717568,
+        "checksum": 622719.2679911125
+      },
+      {
+        "phase": "after",
+        "scenario": "home_entry_and_scroll",
+        "firstFrameUs": 45283,
+        "scrollPositions": 1,
+        "frames": 306,
+        "uiP95Us": 5579,
+        "rasterP95Us": 18153,
+        "over60": 52,
+        "rssDeltaBytes": 25743360
+      },
+      {
+        "phase": "after",
+        "scenario": "analytics_entry_and_scroll",
+        "firstFrameUs": 19232,
+        "scrollPositions": 0,
+        "frames": 1,
+        "uiP95Us": 272,
+        "rasterP95Us": 27029,
+        "over60": 1,
+        "rssDeltaBytes": 1048576
+      },
+      {
+        "phase": "after",
+        "scenario": "idle5s",
+        "frameCount": 0,
+        "rssBytes": 251031552,
+        "date": "2026-12-25T05:08:07.185018"
+      }
+    ]
+  },
+  {
+    "run": 3,
+    "phase": "after",
+    "samples": [
+      {
+        "phase": "after",
+        "scenario": "cpu",
+        "assets": 32,
+        "recovery": 16,
+        "samples": 5,
+        "trendUs": [
+          1133,
+          1261,
+          1193,
+          1444,
+          975
+        ],
+        "netUs": [
+          103,
+          323,
+          122,
+          160,
+          123
+        ],
+        "snapshotUs": [
+          3171,
+          3325,
+          1726,
+          2547,
+          2125
+        ],
+        "rssBytes": 211451904,
+        "checksum": 202762.75769830524
+      },
+      {
+        "phase": "after",
+        "scenario": "cpu",
+        "assets": 80,
+        "recovery": 40,
+        "samples": 5,
+        "trendUs": [
+          2628,
+          2252,
+          1816,
+          2745,
+          3076
+        ],
+        "netUs": [
+          337,
+          265,
+          212,
+          282,
+          284
+        ],
+        "snapshotUs": [
+          5035,
+          4824,
+          4795,
+          3857,
+          3566
+        ],
+        "rssBytes": 212369408,
+        "checksum": 622719.2679911125
+      },
+      {
+        "phase": "after",
+        "scenario": "home_entry_and_scroll",
+        "firstFrameUs": 46919,
+        "scrollPositions": 1,
+        "frames": 306,
+        "uiP95Us": 5284,
+        "rasterP95Us": 18064,
+        "over60": 48,
+        "rssDeltaBytes": 25260032
+      },
+      {
+        "phase": "after",
+        "scenario": "analytics_entry_and_scroll",
+        "firstFrameUs": 17333,
+        "scrollPositions": 0,
+        "frames": 1,
+        "uiP95Us": 337,
+        "rasterP95Us": 26648,
+        "over60": 1,
+        "rssDeltaBytes": 393216
+      },
+      {
+        "phase": "after",
+        "scenario": "idle5s",
+        "frameCount": 0,
+        "rssBytes": 249860096,
+        "date": "2026-12-25T05:08:37.76644"
+      }
+    ]
+  },
+  {
+    "run": 4,
+    "phase": "before",
+    "samples": [
+      {
+        "phase": "before",
+        "scenario": "cpu",
+        "assets": 32,
+        "recovery": 16,
+        "samples": 5,
+        "trendUs": [
+          14262,
+          15052,
+          19829,
+          18720,
+          14048
+        ],
+        "netUs": [
+          2275,
+          1767,
+          1757,
+          3603,
+          1550
+        ],
+        "snapshotUs": [
+          16344,
+          17610,
+          18388,
+          18003,
+          17515
+        ],
+        "rssBytes": 215085056,
+        "checksum": 202762.75769830524
+      },
+      {
+        "phase": "before",
+        "scenario": "cpu",
+        "assets": 80,
+        "recovery": 40,
+        "samples": 5,
+        "trendUs": [
+          187031,
+          164136,
+          147086,
+          145550,
+          153747
+        ],
+        "netUs": [
+          30998,
+          22747,
+          23764,
+          23538,
+          23336
+        ],
+        "snapshotUs": [
+          262858,
+          177752,
+          175244,
+          179848,
+          196686
+        ],
+        "rssBytes": 222949376,
+        "checksum": 622719.2679911125
+      },
+      {
+        "phase": "before",
+        "scenario": "home_entry_and_scroll",
+        "firstFrameUs": 37561,
+        "scrollPositions": 1,
+        "frames": 307,
+        "uiP95Us": 5016,
+        "rasterP95Us": 18360,
+        "over60": 94,
+        "rssDeltaBytes": 21794816
+      },
+      {
+        "phase": "before",
+        "scenario": "analytics_entry_and_scroll",
+        "firstFrameUs": 65843,
+        "scrollPositions": 0,
+        "frames": 1,
+        "uiP95Us": 1489,
+        "rasterP95Us": 76988,
+        "over60": 1,
+        "rssDeltaBytes": -29622272
+      },
+      {
+        "phase": "before",
+        "scenario": "idle5s",
+        "frameCount": 0,
+        "rssBytes": 220442624,
+        "date": "2026-12-25T05:09:08.147204"
+      }
+    ]
+  }
+]

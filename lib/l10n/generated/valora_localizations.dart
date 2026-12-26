@@ -63,7 +63,7 @@ import 'valora_localizations_zh.dart';
 /// property.
 abstract class ValoraLocalizations {
   ValoraLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -86,18 +86,18 @@ abstract class ValoraLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
     Locale('en'),
-    Locale('zh')
+    Locale('zh'),
   ];
 
   /// No description provided for @message_app_name.
@@ -652,6 +652,48 @@ abstract class ValoraLocalizations {
   /// **'错误代码'**
   String get message_store_recovery_code;
 
+  /// No description provided for @message_store_recovery_restore.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'使用已校验的快照恢复'**
+  String get message_store_recovery_restore;
+
+  /// No description provided for @message_store_recovery_confirmTitle.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'恢复已校验快照？'**
+  String get message_store_recovery_confirmTitle;
+
+  /// No description provided for @message_store_recovery_confirmMessage.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'将使用最近一次校验通过的数据替换当前内容，快照之后的修改可能丢失。恢复前会将当前原始数据（如有）保存在本机应用私有目录。'**
+  String get message_store_recovery_confirmMessage;
+
+  /// No description provided for @message_store_recovery_invalidSnapshot.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'保留的快照无法通过校验，当前数据未被修改。'**
+  String get message_store_recovery_invalidSnapshot;
+
+  /// No description provided for @message_store_recovery_dataChanged.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'本机数据或快照已变化，请先重新读取。'**
+  String get message_store_recovery_dataChanged;
+
+  /// No description provided for @message_store_recovery_restoreFailed.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'无法确认恢复结果，请重试读取以确认。'**
+  String get message_store_recovery_restoreFailed;
+
+  /// No description provided for @message_store_recovery_unavailable.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'暂时无法恢复，请重新读取后重试。'**
+  String get message_store_recovery_unavailable;
+
   /// No description provided for @message_dock_assets.
   ///
   /// In zh_Hans, this message translates to:
@@ -717,6 +759,12 @@ abstract class ValoraLocalizations {
   /// In zh_Hans, this message translates to:
   /// **'确认'**
   String get message_common_confirm;
+
+  /// No description provided for @message_common_valueOutOfRange.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'数值超出计算范围'**
+  String get message_common_valueOutOfRange;
 
   /// No description provided for @message_common_delete.
   ///
@@ -933,6 +981,84 @@ abstract class ValoraLocalizations {
   /// In zh_Hans, this message translates to:
   /// **'卖出'**
   String get message_AssetStatus_sold;
+
+  /// No description provided for @message_AssetStatus_gifted.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'送人'**
+  String get message_AssetStatus_gifted;
+
+  /// No description provided for @message_status_custom.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'自定义状态'**
+  String get message_status_custom;
+
+  /// No description provided for @message_status_name.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'状态名称'**
+  String get message_status_name;
+
+  /// No description provided for @message_status_rules.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'统计方式'**
+  String get message_status_rules;
+
+  /// No description provided for @message_status_active.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'继续使用，按天计算成本'**
+  String get message_status_active;
+
+  /// No description provided for @message_status_paused.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'停止计时，按退役设置统计'**
+  String get message_status_paused;
+
+  /// No description provided for @message_status_gone.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'不再持有，停止计时和提醒，不计收入'**
+  String get message_status_gone;
+
+  /// No description provided for @message_status_end.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'结束日期'**
+  String get message_status_end;
+
+  /// No description provided for @message_status_giftDate.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'送人日期'**
+  String get message_status_giftDate;
+
+  /// No description provided for @message_status_hint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'选择使用状态，或为这件物品添加自己的状态。'**
+  String get message_status_hint;
+
+  /// No description provided for @message_status_invalid.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'请输入与已有状态不同的名称'**
+  String get message_status_invalid;
+
+  /// No description provided for @message_status_replaceSale.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'更改后会清除原来的售出日期和金额。'**
+  String get message_status_replaceSale;
+
+  /// No description provided for @message_status_giftGroup.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'已转出'**
+  String get message_status_giftGroup;
 
   /// No description provided for @message_AssetValueMode_priced.
   ///
@@ -1252,6 +1378,12 @@ abstract class ValoraLocalizations {
   /// **'金额必须是有效数字'**
   String get message_validation_moneyInvalid;
 
+  /// No description provided for @message_validation_reminderDaysInvalid.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'提前提醒天数必须为非负数且在支持范围内'**
+  String get message_validation_reminderDaysInvalid;
+
   /// No description provided for @message_validation_moneyNegative.
   ///
   /// In zh_Hans, this message translates to:
@@ -1336,6 +1468,36 @@ abstract class ValoraLocalizations {
   /// **'安全凭据保存失败'**
   String get message_store_credentialsSaveFailed;
 
+  /// No description provided for @message_store_credentialsReadFailed.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'无法读取已保存的云端凭据，请重试或重新输入。'**
+  String get message_store_credentialsReadFailed;
+
+  /// No description provided for @message_store_cloudCredentialsReenter.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'恢复的云端服务器与原服务器不同，请重新输入新服务器的凭据；原凭据仍保存在设备上。'**
+  String get message_store_cloudCredentialsReenter;
+
+  /// No description provided for @message_store_unsafeSnapshotBackup.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'存在损坏或含旧凭据的快照，请检查或删除该快照后再分享或同步备份。'**
+  String get message_store_unsafeSnapshotBackup;
+
+  /// No description provided for @message_store_dataChangedDuringReset.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'清空期间数据发生了变化，已保留最新修改，请重试。'**
+  String get message_store_dataChangedDuringReset;
+
+  /// No description provided for @message_store_dataChangedDuringRestore.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'恢复期间数据发生了变化，已保留最新修改，请重试。'**
+  String get message_store_dataChangedDuringRestore;
+
   /// No description provided for @message_store_credentialsClearFailed.
   ///
   /// In zh_Hans, this message translates to:
@@ -1371,6 +1533,12 @@ abstract class ValoraLocalizations {
   /// In zh_Hans, this message translates to:
   /// **'设备存储空间不足'**
   String get message_native_error_insufficientStorage;
+
+  /// No description provided for @message_native_error_archiveMediaMissing.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'资产或快照引用的图片不存在，请检查图片，或使用 JSON 导出文字数据。'**
+  String get message_native_error_archiveMediaMissing;
 
   /// No description provided for @message_native_error_invalidFormat.
   ///
@@ -1473,6 +1641,60 @@ abstract class ValoraLocalizations {
   /// In zh_Hans, this message translates to:
   /// **'分析'**
   String get message_analytics_title;
+
+  /// No description provided for @message_analytics_activeRanking.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'在用资产日均成本'**
+  String get message_analytics_activeRanking;
+
+  /// No description provided for @message_analytics_charts.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'趋势与分布'**
+  String get message_analytics_charts;
+
+  /// No description provided for @message_analytics_review.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'资产复盘'**
+  String get message_analytics_review;
+
+  /// No description provided for @message_analytics_chartsHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'价值、日均成本、分类和标签'**
+  String get message_analytics_chartsHint;
+
+  /// No description provided for @message_analytics_reviewHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'资产体检、生命周期和快照对比'**
+  String get message_analytics_reviewHint;
+
+  /// No description provided for @message_analytics_today.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'今天到期'**
+  String get message_analytics_today;
+
+  /// No description provided for @message_analytics_goalHit.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'已达标'**
+  String get message_analytics_goalHit;
+
+  /// No description provided for @message_analytics_untilGoal.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'距目标约 {n} 天'**
+  String message_analytics_untilGoal({required Object n});
+
+  /// No description provided for @message_analytics_emptyHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'添加第一件资产后，就能看到使用成本和到期提醒。'**
+  String get message_analytics_emptyHint;
 
   /// No description provided for @message_analytics_subtitle.
   ///
@@ -1874,15 +2096,19 @@ abstract class ValoraLocalizations {
   ///
   /// In zh_Hans, this message translates to:
   /// **'资产「{name}」将在 {date} 到期，请提前检查'**
-  String message_notification_assetExpiry(
-      {required Object date, required Object name});
+  String message_notification_assetExpiry({
+    required Object date,
+    required Object name,
+  });
 
   /// No description provided for @message_notification_assetTarget.
   ///
   /// In zh_Hans, this message translates to:
   /// **'资产「{name}」的目标日期是 {date}'**
-  String message_notification_assetTarget(
-      {required Object date, required Object name});
+  String message_notification_assetTarget({
+    required Object date,
+    required Object name,
+  });
 
   /// No description provided for @message_notification_statusScheduled.
   ///
@@ -2007,7 +2233,7 @@ abstract class ValoraLocalizations {
   /// No description provided for @message_compose_aiSticker.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'AI 贴纸'**
+  /// **'自动抠图'**
   String get message_compose_aiSticker;
 
   /// No description provided for @message_compose_scanBarcode.
@@ -3036,6 +3262,30 @@ abstract class ValoraLocalizations {
   /// **'附加物品'**
   String get message_editor_addons;
 
+  /// No description provided for @message_editor_addonFolderSize.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'首页文件夹大小'**
+  String get message_editor_addonFolderSize;
+
+  /// No description provided for @message_editor_folderCompact.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'小文件夹'**
+  String get message_editor_folderCompact;
+
+  /// No description provided for @message_editor_folderFour.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'四宫格'**
+  String get message_editor_folderFour;
+
+  /// No description provided for @message_editor_folderNine.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'九宫格'**
+  String get message_editor_folderNine;
+
   /// No description provided for @message_editor_addonHint.
   ///
   /// In zh_Hans, this message translates to:
@@ -3430,8 +3680,10 @@ abstract class ValoraLocalizations {
   ///
   /// In zh_Hans, this message translates to:
   /// **'已有 {n} 份快照，最近一次：{label}'**
-  String message_home_timeMachineHasSnapshots(
-      {required Object label, required Object n});
+  String message_home_timeMachineHasSnapshots({
+    required Object label,
+    required Object n,
+  });
 
   /// No description provided for @message_home_walletLeakTitle.
   ///
@@ -3979,6 +4231,12 @@ abstract class ValoraLocalizations {
   /// **'JSON 格式不正确'**
   String get message_restore_invalidJson;
 
+  /// No description provided for @message_restore_failed.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'恢复失败，请稍后重试。'**
+  String get message_restore_failed;
+
   /// No description provided for @message_restore_noZip.
   ///
   /// In zh_Hans, this message translates to:
@@ -4007,14 +4265,15 @@ abstract class ValoraLocalizations {
   ///
   /// In zh_Hans, this message translates to:
   /// **'将导入 {assets} 个资产、{wishes} 个心愿、{categories} 个分类、{tags} 个标签、{media} 个媒体文件、{entries} 条记录和 {sqlite} 个数据库文件。恢复前会自动创建快照'**
-  String message_restore_confirmContent(
-      {required Object assets,
-      required Object categories,
-      required Object entries,
-      required Object media,
-      required Object sqlite,
-      required Object tags,
-      required Object wishes});
+  String message_restore_confirmContent({
+    required Object assets,
+    required Object categories,
+    required Object entries,
+    required Object media,
+    required Object sqlite,
+    required Object tags,
+    required Object wishes,
+  });
 
   /// No description provided for @message_restore_confirm.
   ///
@@ -4409,7 +4668,7 @@ abstract class ValoraLocalizations {
   /// No description provided for @message_shell_tutorial_step7Subtitle.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'图表会展示总值、日均、分类和标签分布'**
+  /// **'查看净成本、到期提醒和在用资产的日均成本'**
   String get message_shell_tutorial_step7Subtitle;
 
   /// No description provided for @message_shell_tutorial_step7Hint.
@@ -4457,19 +4716,19 @@ abstract class ValoraLocalizations {
   /// No description provided for @message_shell_tutorial_step10Title.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'快速入口：常用管理放在前面'**
+  /// **'搜索设置'**
   String get message_shell_tutorial_step10Title;
 
   /// No description provided for @message_shell_tutorial_step10Subtitle.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'分类、标签、备份和教程重播都能快速进入'**
+  /// **'从搜索进入对应分类和设置项'**
   String get message_shell_tutorial_step10Subtitle;
 
   /// No description provided for @message_shell_tutorial_step10Hint.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'以后想重看教程，也可以从这里启动'**
+  /// **'可以用“动画”“备份”等名称搜索。'**
   String get message_shell_tutorial_step10Hint;
 
   /// No description provided for @message_onboarding_skip.
@@ -4490,10 +4749,52 @@ abstract class ValoraLocalizations {
   /// **'上一页'**
   String get message_onboarding_back;
 
+  /// No description provided for @message_onboarding_create.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'添加第一件资产'**
+  String get message_onboarding_create;
+
+  /// No description provided for @message_onboarding_record_title.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'从手边的物品开始'**
+  String get message_onboarding_record_title;
+
+  /// No description provided for @message_onboarding_record_desc.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'填入物品名称、买入价和购买日期，保存后就能查看日均成本。'**
+  String get message_onboarding_record_desc;
+
+  /// No description provided for @message_onboarding_receipt_title.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'有小票可以少打几个字'**
+  String get message_onboarding_receipt_title;
+
+  /// No description provided for @message_onboarding_receipt_desc.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'选择票据照片，核对识别出的金额和日期，再填入记录。'**
+  String get message_onboarding_receipt_desc;
+
+  /// No description provided for @message_onboarding_cover_title.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'为物品做一张封面'**
+  String get message_onboarding_cover_title;
+
+  /// No description provided for @message_onboarding_cover_desc.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'自动抠图可以提取主体。想保留背景时，选相框裁剪，拖动四角调整构图。'**
+  String get message_onboarding_cover_desc;
+
   /// No description provided for @message_onboarding_start.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'开始使用'**
+  /// **'先看看首页'**
   String get message_onboarding_start;
 
   /// No description provided for @message_onboarding_pageIndicator.
@@ -4565,7 +4866,7 @@ abstract class ValoraLocalizations {
   /// No description provided for @message_onboarding_features_title.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'四个工作区，各管一段'**
+  /// **'记录你的第一件物品'**
   String get message_onboarding_features_title;
 
   /// No description provided for @message_onboarding_features_assets.
@@ -4901,7 +5202,7 @@ abstract class ValoraLocalizations {
   /// No description provided for @message_sticker_frameCropDesc.
   ///
   /// In zh_Hans, this message translates to:
-  /// **'为主体添加留白和圆角，让封面更像实体贴纸'**
+  /// **'拖动选框移动位置，拖动四角缩放。下方可调节相框宽度和圆角。'**
   String get message_sticker_frameCropDesc;
 
   /// No description provided for @message_sticker_frameStyle.
@@ -5695,6 +5996,42 @@ abstract class ValoraLocalizations {
   /// In zh_Hans, this message translates to:
   /// **'已归档'**
   String get message_wish_archived;
+
+  /// No description provided for @message_home_noMatches.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'没有符合条件的资产'**
+  String get message_home_noMatches;
+
+  /// No description provided for @message_home_noMatchesHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'清除搜索和筛选，即可查看全部资产。'**
+  String get message_home_noMatchesHint;
+
+  /// No description provided for @message_wish_emptyArchive.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'暂无归档心愿'**
+  String get message_wish_emptyArchive;
+
+  /// No description provided for @message_wish_archiveHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'归档后的心愿会显示在这里。'**
+  String get message_wish_archiveHint;
+
+  /// No description provided for @message_wish_emptyHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'记下一件正在考虑购买的物品。'**
+  String get message_wish_emptyHint;
+
+  /// No description provided for @message_wish_add.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'添加心愿'**
+  String get message_wish_add;
 
   /// No description provided for @message_wish_empty.
   ///
@@ -8599,6 +8936,414 @@ abstract class ValoraLocalizations {
   /// In zh_Hans, this message translates to:
   /// **'鼠标'**
   String get literal_4b32cee8;
+
+  /// No description provided for @message_iconEditor_title.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'编辑图标'**
+  String get message_iconEditor_title;
+
+  /// No description provided for @message_iconEditor_changePhoto.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'更换照片'**
+  String get message_iconEditor_changePhoto;
+
+  /// No description provided for @message_iconEditor_builtIn.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'内置图标'**
+  String get message_iconEditor_builtIn;
+
+  /// No description provided for @message_iconEditor_original.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'原图'**
+  String get message_iconEditor_original;
+
+  /// No description provided for @message_iconEditor_crop.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'裁剪'**
+  String get message_iconEditor_crop;
+
+  /// No description provided for @message_iconEditor_cutout.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'抠图'**
+  String get message_iconEditor_cutout;
+
+  /// No description provided for @message_iconEditor_apply.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'应用图标'**
+  String get message_iconEditor_apply;
+
+  /// No description provided for @message_iconEditor_addFrame.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'添加相框'**
+  String get message_iconEditor_addFrame;
+
+  /// No description provided for @message_iconEditor_invalidPhoto.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'无法读取这张照片，请换一张。'**
+  String get message_iconEditor_invalidPhoto;
+
+  /// No description provided for @message_iconEditor_noCutout.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'未找到可用轮廓，仍可应用当前图片。'**
+  String get message_iconEditor_noCutout;
+
+  /// No description provided for @message_iconEditor_saveFailed.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'图标生成失败，你可以继续调整后重试。'**
+  String get message_iconEditor_saveFailed;
+
+  /// No description provided for @message_iconEditor_localOutline.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'本地轮廓'**
+  String get message_iconEditor_localOutline;
+
+  /// No description provided for @message_iconEditor_processing.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'正在抠图…'**
+  String get message_iconEditor_processing;
+
+  /// No description provided for @message_iconEditor_localProcessing.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'正在尝试本地轮廓…'**
+  String get message_iconEditor_localProcessing;
+
+  /// No description provided for @message_iconEditor_useOutline.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'使用手描轮廓'**
+  String get message_iconEditor_useOutline;
+
+  /// No description provided for @message_iconEditor_traceHelp.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'沿主体边缘画一圈，再使用轮廓。'**
+  String get message_iconEditor_traceHelp;
+
+  /// No description provided for @message_iconEditor_tutorialSubtitle.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'在同一张照片上裁剪、抠图或手描'**
+  String get message_iconEditor_tutorialSubtitle;
+
+  /// No description provided for @message_iconEditor_tutorialHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'点表单顶部的图标，选图后即可切换处理方式。'**
+  String get message_iconEditor_tutorialHint;
+
+  /// No description provided for @message_settings_group_assets.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'资产偏好'**
+  String get message_settings_group_assets;
+
+  /// No description provided for @message_settings_group_system.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'系统与帮助'**
+  String get message_settings_group_system;
+
+  /// No description provided for @message_settings_group_glass.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'玻璃效果'**
+  String get message_settings_group_glass;
+
+  /// No description provided for @message_settings_group_feedback.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'触感与提示'**
+  String get message_settings_group_feedback;
+
+  /// No description provided for @message_settings_group_format.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'统计与显示格式'**
+  String get message_settings_group_format;
+
+  /// No description provided for @message_settings_group_stickers.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'贴纸与封面'**
+  String get message_settings_group_stickers;
+
+  /// No description provided for @message_settings_group_export.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'报表导出'**
+  String get message_settings_group_export;
+
+  /// No description provided for @message_settings_group_reminders.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'到期提醒'**
+  String get message_settings_group_reminders;
+
+  /// No description provided for @message_settings_group_devices.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'小组件与快捷方式'**
+  String get message_settings_group_devices;
+
+  /// No description provided for @message_settings_group_diagnostics.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'设备诊断'**
+  String get message_settings_group_diagnostics;
+
+  /// No description provided for @message_settings_search.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'搜索设置'**
+  String get message_settings_search;
+
+  /// No description provided for @message_settings_searchHint.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'输入设置名称'**
+  String get message_settings_searchHint;
+
+  /// No description provided for @message_settings_searchEmpty.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'没有找到匹配的设置'**
+  String get message_settings_searchEmpty;
+
+  /// No description provided for @message_settings_search_motionAliases.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'动画 转场 返回手势'**
+  String get message_settings_search_motionAliases;
+
+  /// No description provided for @message_settings_search_backupAliases.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'快照 迁移 还原'**
+  String get message_settings_search_backupAliases;
+
+  /// No description provided for @message_settings_search_permissionAliases.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'系统设置 权限 相机'**
+  String get message_settings_search_permissionAliases;
+
+  /// No description provided for @message_settings_size_compact.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'紧凑'**
+  String get message_settings_size_compact;
+
+  /// No description provided for @message_settings_size_small.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'小'**
+  String get message_settings_size_small;
+
+  /// No description provided for @message_settings_size_standard.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'标准'**
+  String get message_settings_size_standard;
+
+  /// No description provided for @message_settings_size_large.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'大'**
+  String get message_settings_size_large;
+
+  /// No description provided for @message_settings_haptics.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'触感反馈'**
+  String get message_settings_haptics;
+
+  /// No description provided for @message_settings_nativeHaptics.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'Android 原生震动'**
+  String get message_settings_nativeHaptics;
+
+  /// No description provided for @message_settings_compactSnackbars.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'紧凑提示条'**
+  String get message_settings_compactSnackbars;
+
+  /// No description provided for @message_settings_hapticsRequired.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'开启触感反馈后可调整此项'**
+  String get message_settings_hapticsRequired;
+
+  /// No description provided for @message_settings_formatPreview.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'格式示例'**
+  String get message_settings_formatPreview;
+
+  /// No description provided for @message_settings_stickerMode.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'本地贴纸模式'**
+  String get message_settings_stickerMode;
+
+  /// No description provided for @message_settings_keepCandidates.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'保留未选候选图'**
+  String get message_settings_keepCandidates;
+
+  /// No description provided for @message_settings_subjectStatus.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'主体分割状态'**
+  String get message_settings_subjectStatus;
+
+  /// No description provided for @message_settings_modelUnchecked.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'首次抠图时检查'**
+  String get message_settings_modelUnchecked;
+
+  /// No description provided for @message_settings_cloudProvider.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'同步方案'**
+  String get message_settings_cloudProvider;
+
+  /// No description provided for @message_settings_cloudAutoUpload.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'保存后自动上传'**
+  String get message_settings_cloudAutoUpload;
+
+  /// No description provided for @message_settings_cloudAutoStatus.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'自动备份状态'**
+  String get message_settings_cloudAutoStatus;
+
+  /// No description provided for @message_settings_cloudAutoStatusReady.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'暂无自动备份错误'**
+  String get message_settings_cloudAutoStatusReady;
+
+  /// No description provided for @message_settings_cloudAutoStatusConflict.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'云端数据已在其他设备更改，请在云同步设置中处理冲突。'**
+  String get message_settings_cloudAutoStatusConflict;
+
+  /// No description provided for @message_settings_cloudAutoStatusRetrying.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'自动备份暂时中断，正在等待重试。'**
+  String get message_settings_cloudAutoStatusRetrying;
+
+  /// No description provided for @message_settings_cloudAutoStatusFailed.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'自动备份失败，请在云同步设置中检查连接并重试。'**
+  String get message_settings_cloudAutoStatusFailed;
+
+  /// No description provided for @message_settings_cloudAutoStatusUnavailable.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'暂时无法读取备份状态'**
+  String get message_settings_cloudAutoStatusUnavailable;
+
+  /// No description provided for @message_settings_cloudOnLaunch.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'启动时尝试拉取'**
+  String get message_settings_cloudOnLaunch;
+
+  /// No description provided for @message_settings_cloudTest.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'测试连接'**
+  String get message_settings_cloudTest;
+
+  /// No description provided for @message_settings_cloudUpload.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'上传当前备份'**
+  String get message_settings_cloudUpload;
+
+  /// No description provided for @message_settings_cloudRestore.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'从云端恢复'**
+  String get message_settings_cloudRestore;
+
+  /// No description provided for @message_settings_cloudRestoreWarning.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'这会用云端备份覆盖本机数据。你可以先导出本机备份。'**
+  String get message_settings_cloudRestoreWarning;
+
+  /// No description provided for @message_settings_cloudConflict.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'云端版本冲突'**
+  String get message_settings_cloudConflict;
+
+  /// No description provided for @message_settings_remindersEnabled.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'启用到期提醒'**
+  String get message_settings_remindersEnabled;
+
+  /// No description provided for @message_settings_reminderStatus.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'提醒状态'**
+  String get message_settings_reminderStatus;
+
+  /// No description provided for @literal_deviceEarbuds.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'蓝牙耳机'**
+  String get literal_deviceEarbuds;
+
+  /// No description provided for @literal_deviceBand.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'运动手环'**
+  String get literal_deviceBand;
+
+  /// No description provided for @literal_deviceSpeaker.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'音箱'**
+  String get literal_deviceSpeaker;
+
+  /// No description provided for @message_settings_touchLight.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'沉浸光感（实验）'**
+  String get message_settings_touchLight;
+
+  /// No description provided for @message_settings_touchLight_desc.
+  ///
+  /// In zh_Hans, this message translates to:
+  /// **'轻触玻璃按钮时从指尖亮起；减少动态效果时不显示。'**
+  String get message_settings_touchLight_desc;
 }
 
 class _ValoraLocalizationsDelegate
@@ -8608,7 +9353,8 @@ class _ValoraLocalizationsDelegate
   @override
   Future<ValoraLocalizations> load(Locale locale) {
     return SynchronousFuture<ValoraLocalizations>(
-        lookupValoraLocalizations(locale));
+      lookupValoraLocalizations(locale),
+    );
   }
 
   @override
@@ -8643,8 +9389,9 @@ ValoraLocalizations lookupValoraLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'ValoraLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'ValoraLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

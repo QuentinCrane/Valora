@@ -20,23 +20,23 @@ void main() {
         .setMockMethodCallHandler(nativeChannel, (call) async => null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(storageChannel, (call) async {
-      switch (call.method) {
-        case 'saveJson':
-          persistedJson =
-              (call.arguments as Map<Object?, Object?>)['json'] as String;
-          return true;
-        case 'loadJson':
-          return {
-            'status': persistedJson.trim().isEmpty ? 'empty' : 'success',
-            'json': persistedJson,
-            if (persistedJson.trim().isNotEmpty)
-              'lastValidatedJson': persistedJson,
-          };
-        case 'markValidated':
-          return true;
-      }
-      return null;
-    });
+          switch (call.method) {
+            case 'saveJson':
+              persistedJson =
+                  (call.arguments as Map<Object?, Object?>)['json'] as String;
+              return true;
+            case 'loadJson':
+              return {
+                'status': persistedJson.trim().isEmpty ? 'empty' : 'success',
+                'json': persistedJson,
+                if (persistedJson.trim().isNotEmpty)
+                  'lastValidatedJson': persistedJson,
+              };
+            case 'markValidated':
+              return true;
+          }
+          return null;
+        });
     TestWidgetsFlutterBinding.instance.platformDispatcher.localesTestValue = [
       const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
     ];
@@ -86,8 +86,9 @@ void main() {
     expect(find.byType(ShellPage), findsNothing);
   });
 
-  testWidgets('welcome pages expose brand, concept and features',
-      (tester) async {
+  testWidgets('welcome pages expose brand, concept and features', (
+    tester,
+  ) async {
     await pumpWelcomeFlow(tester);
 
     expect(find.text(tr('onboarding.welcome.slogan')), findsOneWidget);
@@ -99,30 +100,49 @@ void main() {
 
     await tester.tap(find.text(tr('onboarding.next')));
     await tester.pumpAndSettle();
-    expect(find.text(tr('onboarding.features.assets')), findsOneWidget);
-    expect(find.text(tr('onboarding.features.analytics')), findsOneWidget);
+    expect(find.text(tr('onboarding.record.title')), findsOneWidget);
+    expect(find.text(tr('onboarding.receipt.title')), findsOneWidget);
     expect(find.text(tr('onboarding.start')), findsOneWidget);
   });
 
-  testWidgets('completing the flow lands on the shell with the tutorial prompt',
-      (tester) async {
-    await pumpWelcomeFlow(tester);
+  testWidgets(
+    'completing the flow lands on the shell with the tutorial prompt',
+    (tester) async {
+      await pumpWelcomeFlow(tester);
 
-    await tester.tap(find.text(tr('onboarding.next')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(tr('onboarding.next')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(tr('onboarding.start')));
-    await pumpPastWelcomeCompletion(tester);
+      await tester.tap(find.text(tr('onboarding.next')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr('onboarding.next')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr('onboarding.start')));
+      await pumpPastWelcomeCompletion(tester);
 
-    expect(find.byType(OnboardingFlowPage), findsNothing);
-    expect(find.byType(ShellPage), findsOneWidget);
-    expect(persistedSettings()['welcomeCompleted'], true);
+      expect(find.byType(OnboardingFlowPage), findsNothing);
+      expect(find.byType(ShellPage), findsOneWidget);
+      expect(persistedSettings()['welcomeCompleted'], true);
 
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text(tr('shell.tutorial.promptTitle')), findsOneWidget);
-  });
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(tr('shell.tutorial.promptTitle')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'first asset shortcut opens the editor without creating a record',
+    (tester) async {
+      usePhoneSurface(tester);
+      await pumpWelcomeFlow(tester);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text(tr('onboarding.next')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text(tr('onboarding.create')));
+      await pumpPastWelcomeCompletion(tester);
+      expect(find.byType(ComposePage), findsOneWidget);
+      expect(find.text(tr('shell.tutorial.promptTitle')), findsNothing);
+      expect((jsonDecode(persistedJson) as Map)['assets'], isEmpty);
+    },
+  );
 
   testWidgets('skipping the flow still marks it seen', (tester) async {
     await pumpWelcomeFlow(tester);
@@ -135,8 +155,9 @@ void main() {
     expect(persistedSettings()['welcomeCompleted'], true);
   });
 
-  testWidgets('upgraded users with data go straight to the shell',
-      (tester) async {
+  testWidgets('upgraded users with data go straight to the shell', (
+    tester,
+  ) async {
     usePhoneSurface(tester);
     persistedJson = jsonEncode({
       'storageSchemaVersion': 1,
@@ -163,8 +184,9 @@ void main() {
     expect(find.byType(ShellPage), findsOneWidget);
   });
 
-  testWidgets('users who already saw the flow never see it again',
-      (tester) async {
+  testWidgets('users who already saw the flow never see it again', (
+    tester,
+  ) async {
     usePhoneSurface(tester);
     persistedJson = jsonEncode({
       'storageSchemaVersion': 1,
@@ -184,8 +206,9 @@ void main() {
     expect(find.byType(ShellPage), findsOneWidget);
   });
 
-  testWidgets('upgraded users with an empty store skip the welcome flow',
-      (tester) async {
+  testWidgets('upgraded users with an empty store skip the welcome flow', (
+    tester,
+  ) async {
     usePhoneSurface(tester);
     persistedJson = jsonEncode({
       'storageSchemaVersion': 1,

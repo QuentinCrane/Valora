@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'valora_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -291,6 +292,28 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_store_recovery_code => '错误代码';
 
   @override
+  String get message_store_recovery_restore => '使用已校验的快照恢复';
+
+  @override
+  String get message_store_recovery_confirmTitle => '恢复已校验快照？';
+
+  @override
+  String get message_store_recovery_confirmMessage =>
+      '将使用最近一次校验通过的数据替换当前内容，快照之后的修改可能丢失。恢复前会将当前原始数据（如有）保存在本机应用私有目录。';
+
+  @override
+  String get message_store_recovery_invalidSnapshot => '保留的快照无法通过校验，当前数据未被修改。';
+
+  @override
+  String get message_store_recovery_dataChanged => '本机数据或快照已变化，请先重新读取。';
+
+  @override
+  String get message_store_recovery_restoreFailed => '无法确认恢复结果，请重试读取以确认。';
+
+  @override
+  String get message_store_recovery_unavailable => '暂时无法恢复，请重新读取后重试。';
+
+  @override
   String get message_dock_assets => '资产';
 
   @override
@@ -322,6 +345,9 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
 
   @override
   String get message_common_confirm => '确认';
+
+  @override
+  String get message_common_valueOutOfRange => '数值超出计算范围';
 
   @override
   String get message_common_delete => '删除';
@@ -444,6 +470,45 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
 
   @override
   String get message_AssetStatus_sold => '卖出';
+
+  @override
+  String get message_AssetStatus_gifted => '送人';
+
+  @override
+  String get message_status_custom => '自定义状态';
+
+  @override
+  String get message_status_name => '状态名称';
+
+  @override
+  String get message_status_rules => '统计方式';
+
+  @override
+  String get message_status_active => '继续使用，按天计算成本';
+
+  @override
+  String get message_status_paused => '停止计时，按退役设置统计';
+
+  @override
+  String get message_status_gone => '不再持有，停止计时和提醒，不计收入';
+
+  @override
+  String get message_status_end => '结束日期';
+
+  @override
+  String get message_status_giftDate => '送人日期';
+
+  @override
+  String get message_status_hint => '选择使用状态，或为这件物品添加自己的状态。';
+
+  @override
+  String get message_status_invalid => '请输入与已有状态不同的名称';
+
+  @override
+  String get message_status_replaceSale => '更改后会清除原来的售出日期和金额。';
+
+  @override
+  String get message_status_giftGroup => '已转出';
 
   @override
   String get message_AssetValueMode_priced => '普通资产';
@@ -608,6 +673,9 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_validation_moneyInvalid => '金额必须是有效数字';
 
   @override
+  String get message_validation_reminderDaysInvalid => '提前提醒天数必须为非负数且在支持范围内';
+
+  @override
   String get message_validation_moneyNegative => '金额不能为负数';
 
   @override
@@ -650,6 +718,24 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_store_credentialsSaveFailed => '安全凭据保存失败';
 
   @override
+  String get message_store_credentialsReadFailed => '无法读取已保存的云端凭据，请重试或重新输入。';
+
+  @override
+  String get message_store_cloudCredentialsReenter =>
+      '恢复的云端服务器与原服务器不同，请重新输入新服务器的凭据；原凭据仍保存在设备上。';
+
+  @override
+  String get message_store_unsafeSnapshotBackup =>
+      '存在损坏或含旧凭据的快照，请检查或删除该快照后再分享或同步备份。';
+
+  @override
+  String get message_store_dataChangedDuringReset => '清空期间数据发生了变化，已保留最新修改，请重试。';
+
+  @override
+  String get message_store_dataChangedDuringRestore =>
+      '恢复期间数据发生了变化，已保留最新修改，请重试。';
+
+  @override
   String get message_store_credentialsClearFailed => '安全凭据清除失败';
 
   @override
@@ -666,6 +752,10 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
 
   @override
   String get message_native_error_insufficientStorage => '设备存储空间不足';
+
+  @override
+  String get message_native_error_archiveMediaMissing =>
+      '资产或快照引用的图片不存在，请检查图片，或使用 JSON 导出文字数据。';
 
   @override
   String get message_native_error_invalidFormat => '原生返回格式无效';
@@ -717,6 +807,35 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
 
   @override
   String get message_analytics_title => '分析';
+
+  @override
+  String get message_analytics_activeRanking => '在用资产日均成本';
+
+  @override
+  String get message_analytics_charts => '趋势与分布';
+
+  @override
+  String get message_analytics_review => '资产复盘';
+
+  @override
+  String get message_analytics_chartsHint => '价值、日均成本、分类和标签';
+
+  @override
+  String get message_analytics_reviewHint => '资产体检、生命周期和快照对比';
+
+  @override
+  String get message_analytics_today => '今天到期';
+
+  @override
+  String get message_analytics_goalHit => '已达标';
+
+  @override
+  String message_analytics_untilGoal({required Object n}) {
+    return '距目标约 $n 天';
+  }
+
+  @override
+  String get message_analytics_emptyHint => '添加第一件资产后，就能看到使用成本和到期提醒。';
 
   @override
   String get message_analytics_subtitle => '用聚合数据判断资产是否值得继续持有';
@@ -922,14 +1041,18 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_notification_title => '值谱到期提醒';
 
   @override
-  String message_notification_assetExpiry(
-      {required Object date, required Object name}) {
+  String message_notification_assetExpiry({
+    required Object date,
+    required Object name,
+  }) {
     return '资产「$name」将在 $date 到期，请提前检查';
   }
 
   @override
-  String message_notification_assetTarget(
-      {required Object date, required Object name}) {
+  String message_notification_assetTarget({
+    required Object date,
+    required Object name,
+  }) {
     return '资产「$name」的目标日期是 $date';
   }
 
@@ -997,7 +1120,7 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_compose_manualTrace => '手动勾勒';
 
   @override
-  String get message_compose_aiSticker => 'AI 贴纸';
+  String get message_compose_aiSticker => '自动抠图';
 
   @override
   String get message_compose_scanBarcode => '扫条码';
@@ -1521,6 +1644,18 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_editor_addons => '附加物品';
 
   @override
+  String get message_editor_addonFolderSize => '首页文件夹大小';
+
+  @override
+  String get message_editor_folderCompact => '小文件夹';
+
+  @override
+  String get message_editor_folderFour => '四宫格';
+
+  @override
+  String get message_editor_folderNine => '九宫格';
+
+  @override
   String get message_editor_addonHint => '把配件、维修费、保护壳等附加成本记在这里';
 
   @override
@@ -1716,8 +1851,10 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_home_timeMachineEmpty => '创建快照后，这里会显示最近一次资产变化';
 
   @override
-  String message_home_timeMachineHasSnapshots(
-      {required Object label, required Object n}) {
+  String message_home_timeMachineHasSnapshots({
+    required Object label,
+    required Object n,
+  }) {
     return '已有 $n 份快照，最近一次：$label';
   }
 
@@ -1999,6 +2136,9 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_restore_invalidJson => 'JSON 格式不正确';
 
   @override
+  String get message_restore_failed => '恢复失败，请稍后重试。';
+
+  @override
   String get message_restore_noZip => '没有选择 ZIP 资料包';
 
   @override
@@ -2011,14 +2151,15 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_restore_confirmTitle => '确认恢复资料包';
 
   @override
-  String message_restore_confirmContent(
-      {required Object assets,
-      required Object categories,
-      required Object entries,
-      required Object media,
-      required Object sqlite,
-      required Object tags,
-      required Object wishes}) {
+  String message_restore_confirmContent({
+    required Object assets,
+    required Object categories,
+    required Object entries,
+    required Object media,
+    required Object sqlite,
+    required Object tags,
+    required Object wishes,
+  }) {
     return '将导入 $assets 个资产、$wishes 个心愿、$categories 个分类、$tags 个标签、$media 个媒体文件、$entries 条记录和 $sqlite 个数据库文件。恢复前会自动创建快照';
   }
 
@@ -2221,7 +2362,7 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_shell_tutorial_step7Title => '分析：看清资产结构';
 
   @override
-  String get message_shell_tutorial_step7Subtitle => '图表会展示总值、日均、分类和标签分布';
+  String get message_shell_tutorial_step7Subtitle => '查看净成本、到期提醒和在用资产的日均成本';
 
   @override
   String get message_shell_tutorial_step7Hint => '分析页适合定期复盘，而不是每天都盯着看';
@@ -2245,13 +2386,13 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_shell_tutorial_step9Hint => '常用入口会按分组收纳，避免设置页太乱';
 
   @override
-  String get message_shell_tutorial_step10Title => '快速入口：常用管理放在前面';
+  String get message_shell_tutorial_step10Title => '搜索设置';
 
   @override
-  String get message_shell_tutorial_step10Subtitle => '分类、标签、备份和教程重播都能快速进入';
+  String get message_shell_tutorial_step10Subtitle => '从搜索进入对应分类和设置项';
 
   @override
-  String get message_shell_tutorial_step10Hint => '以后想重看教程，也可以从这里启动';
+  String get message_shell_tutorial_step10Hint => '可以用“动画”“备份”等名称搜索。';
 
   @override
   String get message_onboarding_skip => '跳过';
@@ -2263,7 +2404,29 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_onboarding_back => '上一页';
 
   @override
-  String get message_onboarding_start => '开始使用';
+  String get message_onboarding_create => '添加第一件资产';
+
+  @override
+  String get message_onboarding_record_title => '从手边的物品开始';
+
+  @override
+  String get message_onboarding_record_desc => '填入物品名称、买入价和购买日期，保存后就能查看日均成本。';
+
+  @override
+  String get message_onboarding_receipt_title => '有小票可以少打几个字';
+
+  @override
+  String get message_onboarding_receipt_desc => '选择票据照片，核对识别出的金额和日期，再填入记录。';
+
+  @override
+  String get message_onboarding_cover_title => '为物品做一张封面';
+
+  @override
+  String get message_onboarding_cover_desc =>
+      '自动抠图可以提取主体。想保留背景时，选相框裁剪，拖动四角调整构图。';
+
+  @override
+  String get message_onboarding_start => '先看看首页';
 
   @override
   String get message_onboarding_pageIndicator => '欢迎引导，共三页';
@@ -2302,7 +2465,7 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
       '一件 8,000 元的手机用了四年，日均成本可能不到 6 元；一件 500 元的配件三天后闲置，反而值得重新审视。';
 
   @override
-  String get message_onboarding_features_title => '四个工作区，各管一段';
+  String get message_onboarding_features_title => '记录你的第一件物品';
 
   @override
   String get message_onboarding_features_assets => '资产';
@@ -2472,7 +2635,7 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
   String get message_sticker_frameCrop => '白框裁切';
 
   @override
-  String get message_sticker_frameCropDesc => '为主体添加留白和圆角，让封面更像实体贴纸';
+  String get message_sticker_frameCropDesc => '拖动选框移动位置，拖动四角缩放。下方可调节相框宽度和圆角。';
 
   @override
   String get message_sticker_frameStyle => '边框样式';
@@ -2871,6 +3034,24 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
 
   @override
   String get message_wish_archived => '已归档';
+
+  @override
+  String get message_home_noMatches => '没有符合条件的资产';
+
+  @override
+  String get message_home_noMatchesHint => '清除搜索和筛选，即可查看全部资产。';
+
+  @override
+  String get message_wish_emptyArchive => '暂无归档心愿';
+
+  @override
+  String get message_wish_archiveHint => '归档后的心愿会显示在这里。';
+
+  @override
+  String get message_wish_emptyHint => '记下一件正在考虑购买的物品。';
+
+  @override
+  String get message_wish_add => '添加心愿';
 
   @override
   String get message_wish_empty => '还没有心愿';
@@ -4398,6 +4579,213 @@ class ValoraLocalizationsZh extends ValoraLocalizations {
 
   @override
   String get literal_4b32cee8 => '鼠标';
+
+  @override
+  String get message_iconEditor_title => '编辑图标';
+
+  @override
+  String get message_iconEditor_changePhoto => '更换照片';
+
+  @override
+  String get message_iconEditor_builtIn => '内置图标';
+
+  @override
+  String get message_iconEditor_original => '原图';
+
+  @override
+  String get message_iconEditor_crop => '裁剪';
+
+  @override
+  String get message_iconEditor_cutout => '抠图';
+
+  @override
+  String get message_iconEditor_apply => '应用图标';
+
+  @override
+  String get message_iconEditor_addFrame => '添加相框';
+
+  @override
+  String get message_iconEditor_invalidPhoto => '无法读取这张照片，请换一张。';
+
+  @override
+  String get message_iconEditor_noCutout => '未找到可用轮廓，仍可应用当前图片。';
+
+  @override
+  String get message_iconEditor_saveFailed => '图标生成失败，你可以继续调整后重试。';
+
+  @override
+  String get message_iconEditor_localOutline => '本地轮廓';
+
+  @override
+  String get message_iconEditor_processing => '正在抠图…';
+
+  @override
+  String get message_iconEditor_localProcessing => '正在尝试本地轮廓…';
+
+  @override
+  String get message_iconEditor_useOutline => '使用手描轮廓';
+
+  @override
+  String get message_iconEditor_traceHelp => '沿主体边缘画一圈，再使用轮廓。';
+
+  @override
+  String get message_iconEditor_tutorialSubtitle => '在同一张照片上裁剪、抠图或手描';
+
+  @override
+  String get message_iconEditor_tutorialHint => '点表单顶部的图标，选图后即可切换处理方式。';
+
+  @override
+  String get message_settings_group_assets => '资产偏好';
+
+  @override
+  String get message_settings_group_system => '系统与帮助';
+
+  @override
+  String get message_settings_group_glass => '玻璃效果';
+
+  @override
+  String get message_settings_group_feedback => '触感与提示';
+
+  @override
+  String get message_settings_group_format => '统计与显示格式';
+
+  @override
+  String get message_settings_group_stickers => '贴纸与封面';
+
+  @override
+  String get message_settings_group_export => '报表导出';
+
+  @override
+  String get message_settings_group_reminders => '到期提醒';
+
+  @override
+  String get message_settings_group_devices => '小组件与快捷方式';
+
+  @override
+  String get message_settings_group_diagnostics => '设备诊断';
+
+  @override
+  String get message_settings_search => '搜索设置';
+
+  @override
+  String get message_settings_searchHint => '输入设置名称';
+
+  @override
+  String get message_settings_searchEmpty => '没有找到匹配的设置';
+
+  @override
+  String get message_settings_search_motionAliases => '动画 转场 返回手势';
+
+  @override
+  String get message_settings_search_backupAliases => '快照 迁移 还原';
+
+  @override
+  String get message_settings_search_permissionAliases => '系统设置 权限 相机';
+
+  @override
+  String get message_settings_size_compact => '紧凑';
+
+  @override
+  String get message_settings_size_small => '小';
+
+  @override
+  String get message_settings_size_standard => '标准';
+
+  @override
+  String get message_settings_size_large => '大';
+
+  @override
+  String get message_settings_haptics => '触感反馈';
+
+  @override
+  String get message_settings_nativeHaptics => 'Android 原生震动';
+
+  @override
+  String get message_settings_compactSnackbars => '紧凑提示条';
+
+  @override
+  String get message_settings_hapticsRequired => '开启触感反馈后可调整此项';
+
+  @override
+  String get message_settings_formatPreview => '格式示例';
+
+  @override
+  String get message_settings_stickerMode => '本地贴纸模式';
+
+  @override
+  String get message_settings_keepCandidates => '保留未选候选图';
+
+  @override
+  String get message_settings_subjectStatus => '主体分割状态';
+
+  @override
+  String get message_settings_modelUnchecked => '首次抠图时检查';
+
+  @override
+  String get message_settings_cloudProvider => '同步方案';
+
+  @override
+  String get message_settings_cloudAutoUpload => '保存后自动上传';
+
+  @override
+  String get message_settings_cloudAutoStatus => '自动备份状态';
+
+  @override
+  String get message_settings_cloudAutoStatusReady => '暂无自动备份错误';
+
+  @override
+  String get message_settings_cloudAutoStatusConflict =>
+      '云端数据已在其他设备更改，请在云同步设置中处理冲突。';
+
+  @override
+  String get message_settings_cloudAutoStatusRetrying => '自动备份暂时中断，正在等待重试。';
+
+  @override
+  String get message_settings_cloudAutoStatusFailed =>
+      '自动备份失败，请在云同步设置中检查连接并重试。';
+
+  @override
+  String get message_settings_cloudAutoStatusUnavailable => '暂时无法读取备份状态';
+
+  @override
+  String get message_settings_cloudOnLaunch => '启动时尝试拉取';
+
+  @override
+  String get message_settings_cloudTest => '测试连接';
+
+  @override
+  String get message_settings_cloudUpload => '上传当前备份';
+
+  @override
+  String get message_settings_cloudRestore => '从云端恢复';
+
+  @override
+  String get message_settings_cloudRestoreWarning =>
+      '这会用云端备份覆盖本机数据。你可以先导出本机备份。';
+
+  @override
+  String get message_settings_cloudConflict => '云端版本冲突';
+
+  @override
+  String get message_settings_remindersEnabled => '启用到期提醒';
+
+  @override
+  String get message_settings_reminderStatus => '提醒状态';
+
+  @override
+  String get literal_deviceEarbuds => '蓝牙耳机';
+
+  @override
+  String get literal_deviceBand => '运动手环';
+
+  @override
+  String get literal_deviceSpeaker => '音箱';
+
+  @override
+  String get message_settings_touchLight => '沉浸光感（实验）';
+
+  @override
+  String get message_settings_touchLight_desc => '轻触玻璃按钮时从指尖亮起；减少动态效果时不显示。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -4687,6 +5075,28 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_store_recovery_code => '错误代码';
 
   @override
+  String get message_store_recovery_restore => '使用已校验的快照恢复';
+
+  @override
+  String get message_store_recovery_confirmTitle => '恢复已校验快照？';
+
+  @override
+  String get message_store_recovery_confirmMessage =>
+      '将使用最近一次校验通过的数据替换当前内容，快照之后的修改可能丢失。恢复前会将当前原始数据（如有）保存在本机应用私有目录。';
+
+  @override
+  String get message_store_recovery_invalidSnapshot => '保留的快照无法通过校验，当前数据未被修改。';
+
+  @override
+  String get message_store_recovery_dataChanged => '本机数据或快照已变化，请先重新读取。';
+
+  @override
+  String get message_store_recovery_restoreFailed => '无法确认恢复结果，请重试读取以确认。';
+
+  @override
+  String get message_store_recovery_unavailable => '暂时无法恢复，请重新读取后重试。';
+
+  @override
   String get message_dock_assets => '资产';
 
   @override
@@ -4718,6 +5128,9 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
 
   @override
   String get message_common_confirm => '确认';
+
+  @override
+  String get message_common_valueOutOfRange => '数值超出计算范围';
 
   @override
   String get message_common_delete => '删除';
@@ -4840,6 +5253,45 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
 
   @override
   String get message_AssetStatus_sold => '卖出';
+
+  @override
+  String get message_AssetStatus_gifted => '送人';
+
+  @override
+  String get message_status_custom => '自定义状态';
+
+  @override
+  String get message_status_name => '状态名称';
+
+  @override
+  String get message_status_rules => '统计方式';
+
+  @override
+  String get message_status_active => '继续使用，按天计算成本';
+
+  @override
+  String get message_status_paused => '停止计时，按退役设置统计';
+
+  @override
+  String get message_status_gone => '不再持有，停止计时和提醒，不计收入';
+
+  @override
+  String get message_status_end => '结束日期';
+
+  @override
+  String get message_status_giftDate => '送人日期';
+
+  @override
+  String get message_status_hint => '选择使用状态，或为这件物品添加自己的状态。';
+
+  @override
+  String get message_status_invalid => '请输入与已有状态不同的名称';
+
+  @override
+  String get message_status_replaceSale => '更改后会清除原来的售出日期和金额。';
+
+  @override
+  String get message_status_giftGroup => '已转出';
 
   @override
   String get message_AssetValueMode_priced => '普通资产';
@@ -5004,6 +5456,9 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_validation_moneyInvalid => '金额必须是有效数字';
 
   @override
+  String get message_validation_reminderDaysInvalid => '提前提醒天数必须为非负数且在支持范围内';
+
+  @override
   String get message_validation_moneyNegative => '金额不能为负数';
 
   @override
@@ -5046,6 +5501,24 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_store_credentialsSaveFailed => '安全凭据保存失败';
 
   @override
+  String get message_store_credentialsReadFailed => '无法读取已保存的云端凭据，请重试或重新输入。';
+
+  @override
+  String get message_store_cloudCredentialsReenter =>
+      '恢复的云端服务器与原服务器不同，请重新输入新服务器的凭据；原凭据仍保存在设备上。';
+
+  @override
+  String get message_store_unsafeSnapshotBackup =>
+      '存在损坏或含旧凭据的快照，请检查或删除该快照后再分享或同步备份。';
+
+  @override
+  String get message_store_dataChangedDuringReset => '清空期间数据发生了变化，已保留最新修改，请重试。';
+
+  @override
+  String get message_store_dataChangedDuringRestore =>
+      '恢复期间数据发生了变化，已保留最新修改，请重试。';
+
+  @override
   String get message_store_credentialsClearFailed => '安全凭据清除失败';
 
   @override
@@ -5062,6 +5535,10 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
 
   @override
   String get message_native_error_insufficientStorage => '设备存储空间不足';
+
+  @override
+  String get message_native_error_archiveMediaMissing =>
+      '资产或快照引用的图片不存在，请检查图片，或使用 JSON 导出文字数据。';
 
   @override
   String get message_native_error_invalidFormat => '原生返回格式无效';
@@ -5113,6 +5590,35 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
 
   @override
   String get message_analytics_title => '分析';
+
+  @override
+  String get message_analytics_activeRanking => '在用资产日均成本';
+
+  @override
+  String get message_analytics_charts => '趋势与分布';
+
+  @override
+  String get message_analytics_review => '资产复盘';
+
+  @override
+  String get message_analytics_chartsHint => '价值、日均成本、分类和标签';
+
+  @override
+  String get message_analytics_reviewHint => '资产体检、生命周期和快照对比';
+
+  @override
+  String get message_analytics_today => '今天到期';
+
+  @override
+  String get message_analytics_goalHit => '已达标';
+
+  @override
+  String message_analytics_untilGoal({required Object n}) {
+    return '距目标约 $n 天';
+  }
+
+  @override
+  String get message_analytics_emptyHint => '添加第一件资产后，就能看到使用成本和到期提醒。';
 
   @override
   String get message_analytics_subtitle => '用聚合数据判断资产是否值得继续持有';
@@ -5318,14 +5824,18 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_notification_title => '值谱到期提醒';
 
   @override
-  String message_notification_assetExpiry(
-      {required Object date, required Object name}) {
+  String message_notification_assetExpiry({
+    required Object date,
+    required Object name,
+  }) {
     return '资产「$name」将在 $date 到期，请提前检查';
   }
 
   @override
-  String message_notification_assetTarget(
-      {required Object date, required Object name}) {
+  String message_notification_assetTarget({
+    required Object date,
+    required Object name,
+  }) {
     return '资产「$name」的目标日期是 $date';
   }
 
@@ -5393,7 +5903,7 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_compose_manualTrace => '手动勾勒';
 
   @override
-  String get message_compose_aiSticker => 'AI 贴纸';
+  String get message_compose_aiSticker => '自动抠图';
 
   @override
   String get message_compose_scanBarcode => '扫条码';
@@ -5917,6 +6427,18 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_editor_addons => '附加物品';
 
   @override
+  String get message_editor_addonFolderSize => '首页文件夹大小';
+
+  @override
+  String get message_editor_folderCompact => '小文件夹';
+
+  @override
+  String get message_editor_folderFour => '四宫格';
+
+  @override
+  String get message_editor_folderNine => '九宫格';
+
+  @override
   String get message_editor_addonHint => '把配件、维修费、保护壳等附加成本记在这里';
 
   @override
@@ -6112,8 +6634,10 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_home_timeMachineEmpty => '创建快照后，这里会显示最近一次资产变化';
 
   @override
-  String message_home_timeMachineHasSnapshots(
-      {required Object label, required Object n}) {
+  String message_home_timeMachineHasSnapshots({
+    required Object label,
+    required Object n,
+  }) {
     return '已有 $n 份快照，最近一次：$label';
   }
 
@@ -6395,6 +6919,9 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_restore_invalidJson => 'JSON 格式不正确';
 
   @override
+  String get message_restore_failed => '恢复失败，请稍后重试。';
+
+  @override
   String get message_restore_noZip => '没有选择 ZIP 资料包';
 
   @override
@@ -6407,14 +6934,15 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_restore_confirmTitle => '确认恢复资料包';
 
   @override
-  String message_restore_confirmContent(
-      {required Object assets,
-      required Object categories,
-      required Object entries,
-      required Object media,
-      required Object sqlite,
-      required Object tags,
-      required Object wishes}) {
+  String message_restore_confirmContent({
+    required Object assets,
+    required Object categories,
+    required Object entries,
+    required Object media,
+    required Object sqlite,
+    required Object tags,
+    required Object wishes,
+  }) {
     return '将导入 $assets 个资产、$wishes 个心愿、$categories 个分类、$tags 个标签、$media 个媒体文件、$entries 条记录和 $sqlite 个数据库文件。恢复前会自动创建快照';
   }
 
@@ -6617,7 +7145,7 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_shell_tutorial_step7Title => '分析：看清资产结构';
 
   @override
-  String get message_shell_tutorial_step7Subtitle => '图表会展示总值、日均、分类和标签分布';
+  String get message_shell_tutorial_step7Subtitle => '查看净成本、到期提醒和在用资产的日均成本';
 
   @override
   String get message_shell_tutorial_step7Hint => '分析页适合定期复盘，而不是每天都盯着看';
@@ -6641,13 +7169,13 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_shell_tutorial_step9Hint => '常用入口会按分组收纳，避免设置页太乱';
 
   @override
-  String get message_shell_tutorial_step10Title => '快速入口：常用管理放在前面';
+  String get message_shell_tutorial_step10Title => '搜索设置';
 
   @override
-  String get message_shell_tutorial_step10Subtitle => '分类、标签、备份和教程重播都能快速进入';
+  String get message_shell_tutorial_step10Subtitle => '从搜索进入对应分类和设置项';
 
   @override
-  String get message_shell_tutorial_step10Hint => '以后想重看教程，也可以从这里启动';
+  String get message_shell_tutorial_step10Hint => '可以用“动画”“备份”等名称搜索。';
 
   @override
   String get message_onboarding_skip => '跳过';
@@ -6659,7 +7187,29 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_onboarding_back => '上一页';
 
   @override
-  String get message_onboarding_start => '开始使用';
+  String get message_onboarding_create => '添加第一件资产';
+
+  @override
+  String get message_onboarding_record_title => '从手边的物品开始';
+
+  @override
+  String get message_onboarding_record_desc => '填入物品名称、买入价和购买日期，保存后就能查看日均成本。';
+
+  @override
+  String get message_onboarding_receipt_title => '有小票可以少打几个字';
+
+  @override
+  String get message_onboarding_receipt_desc => '选择票据照片，核对识别出的金额和日期，再填入记录。';
+
+  @override
+  String get message_onboarding_cover_title => '为物品做一张封面';
+
+  @override
+  String get message_onboarding_cover_desc =>
+      '自动抠图可以提取主体。想保留背景时，选相框裁剪，拖动四角调整构图。';
+
+  @override
+  String get message_onboarding_start => '先看看首页';
 
   @override
   String get message_onboarding_pageIndicator => '欢迎引导，共三页';
@@ -6698,7 +7248,7 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
       '一件 8,000 元的手机用了四年，日均成本可能不到 6 元；一件 500 元的配件三天后闲置，反而值得重新审视。';
 
   @override
-  String get message_onboarding_features_title => '四个工作区，各管一段';
+  String get message_onboarding_features_title => '记录你的第一件物品';
 
   @override
   String get message_onboarding_features_assets => '资产';
@@ -6868,7 +7418,7 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
   String get message_sticker_frameCrop => '白框裁切';
 
   @override
-  String get message_sticker_frameCropDesc => '为主体添加留白和圆角，让封面更像实体贴纸';
+  String get message_sticker_frameCropDesc => '拖动选框移动位置，拖动四角缩放。下方可调节相框宽度和圆角。';
 
   @override
   String get message_sticker_frameStyle => '边框样式';
@@ -7267,6 +7817,24 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
 
   @override
   String get message_wish_archived => '已归档';
+
+  @override
+  String get message_home_noMatches => '没有符合条件的资产';
+
+  @override
+  String get message_home_noMatchesHint => '清除搜索和筛选，即可查看全部资产。';
+
+  @override
+  String get message_wish_emptyArchive => '暂无归档心愿';
+
+  @override
+  String get message_wish_archiveHint => '归档后的心愿会显示在这里。';
+
+  @override
+  String get message_wish_emptyHint => '记下一件正在考虑购买的物品。';
+
+  @override
+  String get message_wish_add => '添加心愿';
 
   @override
   String get message_wish_empty => '还没有心愿';
@@ -8794,6 +9362,213 @@ class ValoraLocalizationsZhHans extends ValoraLocalizationsZh {
 
   @override
   String get literal_4b32cee8 => '鼠标';
+
+  @override
+  String get message_iconEditor_title => '编辑图标';
+
+  @override
+  String get message_iconEditor_changePhoto => '更换照片';
+
+  @override
+  String get message_iconEditor_builtIn => '内置图标';
+
+  @override
+  String get message_iconEditor_original => '原图';
+
+  @override
+  String get message_iconEditor_crop => '裁剪';
+
+  @override
+  String get message_iconEditor_cutout => '抠图';
+
+  @override
+  String get message_iconEditor_apply => '应用图标';
+
+  @override
+  String get message_iconEditor_addFrame => '添加相框';
+
+  @override
+  String get message_iconEditor_invalidPhoto => '无法读取这张照片，请换一张。';
+
+  @override
+  String get message_iconEditor_noCutout => '未找到可用轮廓，仍可应用当前图片。';
+
+  @override
+  String get message_iconEditor_saveFailed => '图标生成失败，你可以继续调整后重试。';
+
+  @override
+  String get message_iconEditor_localOutline => '本地轮廓';
+
+  @override
+  String get message_iconEditor_processing => '正在抠图…';
+
+  @override
+  String get message_iconEditor_localProcessing => '正在尝试本地轮廓…';
+
+  @override
+  String get message_iconEditor_useOutline => '使用手描轮廓';
+
+  @override
+  String get message_iconEditor_traceHelp => '沿主体边缘画一圈，再使用轮廓。';
+
+  @override
+  String get message_iconEditor_tutorialSubtitle => '在同一张照片上裁剪、抠图或手描';
+
+  @override
+  String get message_iconEditor_tutorialHint => '点表单顶部的图标，选图后即可切换处理方式。';
+
+  @override
+  String get message_settings_group_assets => '资产偏好';
+
+  @override
+  String get message_settings_group_system => '系统与帮助';
+
+  @override
+  String get message_settings_group_glass => '玻璃效果';
+
+  @override
+  String get message_settings_group_feedback => '触感与提示';
+
+  @override
+  String get message_settings_group_format => '统计与显示格式';
+
+  @override
+  String get message_settings_group_stickers => '贴纸与封面';
+
+  @override
+  String get message_settings_group_export => '报表导出';
+
+  @override
+  String get message_settings_group_reminders => '到期提醒';
+
+  @override
+  String get message_settings_group_devices => '小组件与快捷方式';
+
+  @override
+  String get message_settings_group_diagnostics => '设备诊断';
+
+  @override
+  String get message_settings_search => '搜索设置';
+
+  @override
+  String get message_settings_searchHint => '输入设置名称';
+
+  @override
+  String get message_settings_searchEmpty => '没有找到匹配的设置';
+
+  @override
+  String get message_settings_search_motionAliases => '动画 转场 返回手势';
+
+  @override
+  String get message_settings_search_backupAliases => '快照 迁移 还原';
+
+  @override
+  String get message_settings_search_permissionAliases => '系统设置 权限 相机';
+
+  @override
+  String get message_settings_size_compact => '紧凑';
+
+  @override
+  String get message_settings_size_small => '小';
+
+  @override
+  String get message_settings_size_standard => '标准';
+
+  @override
+  String get message_settings_size_large => '大';
+
+  @override
+  String get message_settings_haptics => '触感反馈';
+
+  @override
+  String get message_settings_nativeHaptics => 'Android 原生震动';
+
+  @override
+  String get message_settings_compactSnackbars => '紧凑提示条';
+
+  @override
+  String get message_settings_hapticsRequired => '开启触感反馈后可调整此项';
+
+  @override
+  String get message_settings_formatPreview => '格式示例';
+
+  @override
+  String get message_settings_stickerMode => '本地贴纸模式';
+
+  @override
+  String get message_settings_keepCandidates => '保留未选候选图';
+
+  @override
+  String get message_settings_subjectStatus => '主体分割状态';
+
+  @override
+  String get message_settings_modelUnchecked => '首次抠图时检查';
+
+  @override
+  String get message_settings_cloudProvider => '同步方案';
+
+  @override
+  String get message_settings_cloudAutoUpload => '保存后自动上传';
+
+  @override
+  String get message_settings_cloudAutoStatus => '自动备份状态';
+
+  @override
+  String get message_settings_cloudAutoStatusReady => '暂无自动备份错误';
+
+  @override
+  String get message_settings_cloudAutoStatusConflict =>
+      '云端数据已在其他设备更改，请在云同步设置中处理冲突。';
+
+  @override
+  String get message_settings_cloudAutoStatusRetrying => '自动备份暂时中断，正在等待重试。';
+
+  @override
+  String get message_settings_cloudAutoStatusFailed =>
+      '自动备份失败，请在云同步设置中检查连接并重试。';
+
+  @override
+  String get message_settings_cloudAutoStatusUnavailable => '暂时无法读取备份状态';
+
+  @override
+  String get message_settings_cloudOnLaunch => '启动时尝试拉取';
+
+  @override
+  String get message_settings_cloudTest => '测试连接';
+
+  @override
+  String get message_settings_cloudUpload => '上传当前备份';
+
+  @override
+  String get message_settings_cloudRestore => '从云端恢复';
+
+  @override
+  String get message_settings_cloudRestoreWarning =>
+      '这会用云端备份覆盖本机数据。你可以先导出本机备份。';
+
+  @override
+  String get message_settings_cloudConflict => '云端版本冲突';
+
+  @override
+  String get message_settings_remindersEnabled => '启用到期提醒';
+
+  @override
+  String get message_settings_reminderStatus => '提醒状态';
+
+  @override
+  String get literal_deviceEarbuds => '蓝牙耳机';
+
+  @override
+  String get literal_deviceBand => '运动手环';
+
+  @override
+  String get literal_deviceSpeaker => '音箱';
+
+  @override
+  String get message_settings_touchLight => '沉浸光感（实验）';
+
+  @override
+  String get message_settings_touchLight_desc => '轻触玻璃按钮时从指尖亮起；减少动态效果时不显示。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -9083,6 +9858,28 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_store_recovery_code => '錯誤代碼';
 
   @override
+  String get message_store_recovery_restore => '使用已校驗的快照還原';
+
+  @override
+  String get message_store_recovery_confirmTitle => '還原已校驗快照？';
+
+  @override
+  String get message_store_recovery_confirmMessage =>
+      '將使用最近一次校驗通過的資料取代目前內容，快照之後的修改可能遺失。還原前會將目前原始資料（如有）保存在本機應用程式的私有目錄。';
+
+  @override
+  String get message_store_recovery_invalidSnapshot => '保留的快照無法通過校驗，目前資料未被修改。';
+
+  @override
+  String get message_store_recovery_dataChanged => '本機資料或快照已變更，請先重新讀取。';
+
+  @override
+  String get message_store_recovery_restoreFailed => '無法確認還原結果，請重新讀取以確認。';
+
+  @override
+  String get message_store_recovery_unavailable => '暫時無法還原，請重新讀取後再試。';
+
+  @override
   String get message_dock_assets => '資產';
 
   @override
@@ -9114,6 +9911,9 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
 
   @override
   String get message_common_confirm => '確認';
+
+  @override
+  String get message_common_valueOutOfRange => '數值超出計算範圍';
 
   @override
   String get message_common_delete => '刪除';
@@ -9236,6 +10036,45 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
 
   @override
   String get message_AssetStatus_sold => '售出';
+
+  @override
+  String get message_AssetStatus_gifted => '送人';
+
+  @override
+  String get message_status_custom => '自訂狀態';
+
+  @override
+  String get message_status_name => '狀態名稱';
+
+  @override
+  String get message_status_rules => '統計方式';
+
+  @override
+  String get message_status_active => '繼續使用，按天計算成本';
+
+  @override
+  String get message_status_paused => '停止計時，依退役設定統計';
+
+  @override
+  String get message_status_gone => '不再持有，停止計時和提醒，不計收入';
+
+  @override
+  String get message_status_end => '結束日期';
+
+  @override
+  String get message_status_giftDate => '送人日期';
+
+  @override
+  String get message_status_hint => '選擇使用狀態，或為這件物品新增自己的狀態。';
+
+  @override
+  String get message_status_invalid => '請輸入與現有狀態不同的名稱';
+
+  @override
+  String get message_status_replaceSale => '變更後會清除原來的售出日期和金額。';
+
+  @override
+  String get message_status_giftGroup => '已轉出';
 
   @override
   String get message_AssetValueMode_priced => '普通資產';
@@ -9400,6 +10239,9 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_validation_moneyInvalid => '金額必須是有效數字';
 
   @override
+  String get message_validation_reminderDaysInvalid => '提前提醒天數必須為非負數且在支援範圍內';
+
+  @override
   String get message_validation_moneyNegative => '金額不能為負數';
 
   @override
@@ -9442,6 +10284,24 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_store_credentialsSaveFailed => '安全憑據儲存失敗';
 
   @override
+  String get message_store_credentialsReadFailed => '無法讀取已儲存的雲端憑據，請重試或重新輸入。';
+
+  @override
+  String get message_store_cloudCredentialsReenter =>
+      '還原的雲端伺服器與原伺服器不同，請重新輸入新伺服器的憑據；原憑據仍保存在裝置上。';
+
+  @override
+  String get message_store_unsafeSnapshotBackup =>
+      '存在損壞或含舊憑據的快照，請檢查或刪除該快照後再分享或同步備份。';
+
+  @override
+  String get message_store_dataChangedDuringReset => '清除期間資料發生了變化，已保留最新修改，請重試。';
+
+  @override
+  String get message_store_dataChangedDuringRestore =>
+      '還原期間資料發生了變化，已保留最新修改，請重試。';
+
+  @override
   String get message_store_credentialsClearFailed => '安全憑據清除失敗';
 
   @override
@@ -9458,6 +10318,10 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
 
   @override
   String get message_native_error_insufficientStorage => '設備儲存空間不足';
+
+  @override
+  String get message_native_error_archiveMediaMissing =>
+      '資產或快照引用的圖片不存在，請檢查圖片，或使用 JSON 匯出文字資料。';
 
   @override
   String get message_native_error_invalidFormat => '原生返回格式無效';
@@ -9509,6 +10373,35 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
 
   @override
   String get message_analytics_title => '分析';
+
+  @override
+  String get message_analytics_activeRanking => '使用中資產的每日成本';
+
+  @override
+  String get message_analytics_charts => '趨勢與分布';
+
+  @override
+  String get message_analytics_review => '資產回顧';
+
+  @override
+  String get message_analytics_chartsHint => '價值、每日成本、分類和標籤';
+
+  @override
+  String get message_analytics_reviewHint => '資產健檢、生命週期和快照比較';
+
+  @override
+  String get message_analytics_today => '今天到期';
+
+  @override
+  String get message_analytics_goalHit => '已達標';
+
+  @override
+  String message_analytics_untilGoal({required Object n}) {
+    return '距目標約 $n 天';
+  }
+
+  @override
+  String get message_analytics_emptyHint => '新增第一件資產後，就能查看使用成本和到期提醒。';
 
   @override
   String get message_analytics_subtitle => '用聚合資料判斷資產是否值得繼續持有';
@@ -9716,14 +10609,18 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_notification_title => '值譜到期提醒';
 
   @override
-  String message_notification_assetExpiry(
-      {required Object date, required Object name}) {
+  String message_notification_assetExpiry({
+    required Object date,
+    required Object name,
+  }) {
     return '資產「$name」將在 $date 到期，請提前檢查';
   }
 
   @override
-  String message_notification_assetTarget(
-      {required Object date, required Object name}) {
+  String message_notification_assetTarget({
+    required Object date,
+    required Object name,
+  }) {
     return '資產「$name」的目標日期是 $date';
   }
 
@@ -9791,7 +10688,7 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_compose_manualTrace => '手動勾勒';
 
   @override
-  String get message_compose_aiSticker => 'AI 貼紙';
+  String get message_compose_aiSticker => '自動去背';
 
   @override
   String get message_compose_scanBarcode => '掃條碼';
@@ -10315,6 +11212,18 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_editor_addons => '附加物品';
 
   @override
+  String get message_editor_addonFolderSize => '首頁資料夾大小';
+
+  @override
+  String get message_editor_folderCompact => '小資料夾';
+
+  @override
+  String get message_editor_folderFour => '四宮格';
+
+  @override
+  String get message_editor_folderNine => '九宮格';
+
+  @override
   String get message_editor_addonHint => '把配件、維修費、保護殼等附加成本記在這裡';
 
   @override
@@ -10510,8 +11419,10 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_home_timeMachineEmpty => '建立快照後，這裡會顯示最近一次資產變化';
 
   @override
-  String message_home_timeMachineHasSnapshots(
-      {required Object label, required Object n}) {
+  String message_home_timeMachineHasSnapshots({
+    required Object label,
+    required Object n,
+  }) {
     return '已有 $n 份快照，最近一次：$label';
   }
 
@@ -10793,6 +11704,9 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_restore_invalidJson => 'JSON 格式不正確';
 
   @override
+  String get message_restore_failed => '還原失敗，請稍後重試。';
+
+  @override
   String get message_restore_noZip => '沒有選擇 ZIP 備份包';
 
   @override
@@ -10805,14 +11719,15 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_restore_confirmTitle => '確認還原備份包';
 
   @override
-  String message_restore_confirmContent(
-      {required Object assets,
-      required Object categories,
-      required Object entries,
-      required Object media,
-      required Object sqlite,
-      required Object tags,
-      required Object wishes}) {
+  String message_restore_confirmContent({
+    required Object assets,
+    required Object categories,
+    required Object entries,
+    required Object media,
+    required Object sqlite,
+    required Object tags,
+    required Object wishes,
+  }) {
     return '將匯入 $assets 個資產、$wishes 個願望、$categories 個分類、$tags 個標籤、$media 個媒體檔案、$entries 條記錄和 $sqlite 個資料庫檔案。還原前會自動建立快照';
   }
 
@@ -11016,7 +11931,7 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_shell_tutorial_step7Title => '分析：看清資產結構';
 
   @override
-  String get message_shell_tutorial_step7Subtitle => '圖表會展示總值、每日、分類和標籤分布';
+  String get message_shell_tutorial_step7Subtitle => '查看淨成本、到期提醒和使用中資產的每日成本';
 
   @override
   String get message_shell_tutorial_step7Hint => '分析頁適合定期回顧，而不是每天都盯著看';
@@ -11040,13 +11955,13 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_shell_tutorial_step9Hint => '常用入口會按分組收納，避免設定頁太亂';
 
   @override
-  String get message_shell_tutorial_step10Title => '快速入口：常用管理放在前面';
+  String get message_shell_tutorial_step10Title => '搜尋設定';
 
   @override
-  String get message_shell_tutorial_step10Subtitle => '分類、標籤、備份和教學重播都能快速進入';
+  String get message_shell_tutorial_step10Subtitle => '從搜尋進入對應分類和設定項目';
 
   @override
-  String get message_shell_tutorial_step10Hint => '以後想重看教學，也可以從這裡啟動';
+  String get message_shell_tutorial_step10Hint => '可以用「動畫」「備份」等名稱搜尋。';
 
   @override
   String get message_onboarding_skip => '跳過';
@@ -11058,7 +11973,29 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_onboarding_back => '上一頁';
 
   @override
-  String get message_onboarding_start => '開始使用';
+  String get message_onboarding_create => '新增第一件資產';
+
+  @override
+  String get message_onboarding_record_title => '從手邊的物品開始';
+
+  @override
+  String get message_onboarding_record_desc => '填入物品名稱、買入價和購買日期，儲存後就能查看日均成本。';
+
+  @override
+  String get message_onboarding_receipt_title => '有收據可以少打幾個字';
+
+  @override
+  String get message_onboarding_receipt_desc => '選擇收據照片，核對辨識出的金額和日期，再填入紀錄。';
+
+  @override
+  String get message_onboarding_cover_title => '為物品做一張封面';
+
+  @override
+  String get message_onboarding_cover_desc =>
+      '自動去背可以擷取主體。想保留背景時，選相框裁切，拖動四角調整構圖。';
+
+  @override
+  String get message_onboarding_start => '先看看首頁';
 
   @override
   String get message_onboarding_pageIndicator => '歡迎引導，共三頁';
@@ -11097,7 +12034,7 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
       '一件 8,000 元的手機用了四年，日均成本可能不到 6 元；一件 500 元的配件三天後閒置，反而值得重新審視。';
 
   @override
-  String get message_onboarding_features_title => '四個工作區，各管一段';
+  String get message_onboarding_features_title => '記錄你的第一件物品';
 
   @override
   String get message_onboarding_features_assets => '資產';
@@ -11267,7 +12204,7 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
   String get message_sticker_frameCrop => '白框裁切';
 
   @override
-  String get message_sticker_frameCropDesc => '為主體新增留白和圓角，讓封面更像實體貼紙';
+  String get message_sticker_frameCropDesc => '拖動選框移動位置，拖動四角縮放。下方可調整相框寬度和圓角。';
 
   @override
   String get message_sticker_frameStyle => '邊框樣式';
@@ -11667,6 +12604,24 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
 
   @override
   String get message_wish_archived => '已歸檔';
+
+  @override
+  String get message_home_noMatches => '沒有符合條件的資產';
+
+  @override
+  String get message_home_noMatchesHint => '清除搜尋和篩選，即可查看全部資產。';
+
+  @override
+  String get message_wish_emptyArchive => '暫無封存心願';
+
+  @override
+  String get message_wish_archiveHint => '封存後的心願會顯示在這裡。';
+
+  @override
+  String get message_wish_emptyHint => '記下一件正在考慮購買的物品。';
+
+  @override
+  String get message_wish_add => '新增心願';
 
   @override
   String get message_wish_empty => '還沒有願望';
@@ -13194,4 +14149,211 @@ class ValoraLocalizationsZhHant extends ValoraLocalizationsZh {
 
   @override
   String get literal_4b32cee8 => '鼠標';
+
+  @override
+  String get message_iconEditor_title => '編輯圖示';
+
+  @override
+  String get message_iconEditor_changePhoto => '更換照片';
+
+  @override
+  String get message_iconEditor_builtIn => '內建圖示';
+
+  @override
+  String get message_iconEditor_original => '原圖';
+
+  @override
+  String get message_iconEditor_crop => '裁剪';
+
+  @override
+  String get message_iconEditor_cutout => '去背';
+
+  @override
+  String get message_iconEditor_apply => '套用圖示';
+
+  @override
+  String get message_iconEditor_addFrame => '加入相框';
+
+  @override
+  String get message_iconEditor_invalidPhoto => '無法讀取這張照片，請換一張。';
+
+  @override
+  String get message_iconEditor_noCutout => '找不到可用輪廓，仍可套用目前的圖片。';
+
+  @override
+  String get message_iconEditor_saveFailed => '圖示產生失敗，你可以繼續調整後再試。';
+
+  @override
+  String get message_iconEditor_localOutline => '本機輪廓';
+
+  @override
+  String get message_iconEditor_processing => '正在去背…';
+
+  @override
+  String get message_iconEditor_localProcessing => '正在嘗試本機輪廓…';
+
+  @override
+  String get message_iconEditor_useOutline => '使用手繪輪廓';
+
+  @override
+  String get message_iconEditor_traceHelp => '沿主體邊緣畫一圈，再使用輪廓。';
+
+  @override
+  String get message_iconEditor_tutorialSubtitle => '在同一張照片上裁剪、去背或手繪';
+
+  @override
+  String get message_iconEditor_tutorialHint => '點表單頂部的圖示，選圖後即可切換處理方式。';
+
+  @override
+  String get message_settings_group_assets => '資產偏好';
+
+  @override
+  String get message_settings_group_system => '系統與說明';
+
+  @override
+  String get message_settings_group_glass => '玻璃效果';
+
+  @override
+  String get message_settings_group_feedback => '觸覺與提示';
+
+  @override
+  String get message_settings_group_format => '統計與顯示格式';
+
+  @override
+  String get message_settings_group_stickers => '貼紙與封面';
+
+  @override
+  String get message_settings_group_export => '報表匯出';
+
+  @override
+  String get message_settings_group_reminders => '到期提醒';
+
+  @override
+  String get message_settings_group_devices => '小工具與捷徑';
+
+  @override
+  String get message_settings_group_diagnostics => '裝置診斷';
+
+  @override
+  String get message_settings_search => '搜尋設定';
+
+  @override
+  String get message_settings_searchHint => '輸入設定名稱';
+
+  @override
+  String get message_settings_searchEmpty => '找不到相符的設定';
+
+  @override
+  String get message_settings_search_motionAliases => '動畫 轉場 返回手勢';
+
+  @override
+  String get message_settings_search_backupAliases => '快照 移轉 還原';
+
+  @override
+  String get message_settings_search_permissionAliases => '系統設定 權限 相機';
+
+  @override
+  String get message_settings_size_compact => '緊湊';
+
+  @override
+  String get message_settings_size_small => '小';
+
+  @override
+  String get message_settings_size_standard => '標準';
+
+  @override
+  String get message_settings_size_large => '大';
+
+  @override
+  String get message_settings_haptics => '觸覺回饋';
+
+  @override
+  String get message_settings_nativeHaptics => 'Android 原生震動';
+
+  @override
+  String get message_settings_compactSnackbars => '緊湊提示列';
+
+  @override
+  String get message_settings_hapticsRequired => '開啟觸覺回饋後可調整此項';
+
+  @override
+  String get message_settings_formatPreview => '格式範例';
+
+  @override
+  String get message_settings_stickerMode => '本機貼紙模式';
+
+  @override
+  String get message_settings_keepCandidates => '保留未選的候選圖';
+
+  @override
+  String get message_settings_subjectStatus => '主體分割狀態';
+
+  @override
+  String get message_settings_modelUnchecked => '首次去背時檢查';
+
+  @override
+  String get message_settings_cloudProvider => '同步方案';
+
+  @override
+  String get message_settings_cloudAutoUpload => '儲存後自動上傳';
+
+  @override
+  String get message_settings_cloudAutoStatus => '自動備份狀態';
+
+  @override
+  String get message_settings_cloudAutoStatusReady => '暫無自動備份錯誤';
+
+  @override
+  String get message_settings_cloudAutoStatusConflict =>
+      '雲端資料已在其他裝置變更，請在雲端同步設定中處理衝突。';
+
+  @override
+  String get message_settings_cloudAutoStatusRetrying => '自動備份暫時中斷，正在等待重試。';
+
+  @override
+  String get message_settings_cloudAutoStatusFailed =>
+      '自動備份失敗，請在雲端同步設定中檢查連線並重試。';
+
+  @override
+  String get message_settings_cloudAutoStatusUnavailable => '暫時無法讀取備份狀態';
+
+  @override
+  String get message_settings_cloudOnLaunch => '啟動時嘗試下載';
+
+  @override
+  String get message_settings_cloudTest => '測試連線';
+
+  @override
+  String get message_settings_cloudUpload => '上傳目前備份';
+
+  @override
+  String get message_settings_cloudRestore => '從雲端還原';
+
+  @override
+  String get message_settings_cloudRestoreWarning =>
+      '這會用雲端備份覆蓋本機資料。你可以先匯出本機備份。';
+
+  @override
+  String get message_settings_cloudConflict => '雲端版本衝突';
+
+  @override
+  String get message_settings_remindersEnabled => '啟用到期提醒';
+
+  @override
+  String get message_settings_reminderStatus => '提醒狀態';
+
+  @override
+  String get literal_deviceEarbuds => '藍牙耳機';
+
+  @override
+  String get literal_deviceBand => '運動手環';
+
+  @override
+  String get literal_deviceSpeaker => '音箱';
+
+  @override
+  String get message_settings_touchLight => '沉浸光感（實驗）';
+
+  @override
+  String get message_settings_touchLight_desc => '輕觸玻璃按鈕時從指尖亮起；減少動態效果時不顯示。';
 }

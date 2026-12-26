@@ -1,0 +1,5 @@
+VALORA_SEG {"mode":"classic","segment":"near","offsets":[0.0,48.0],"pillY":[40.0,19.99984],"n":112,"rasterP50":34095,"rasterP95":73156,"uiP95":27188,"over16":102}
+VALORA_SEG {"mode":"classic","segment":"far","offsets":[400.0,448.0],"pillY":[-360.0,-408.0],"n":173,"rasterP50":18055,"rasterP95":38057,"uiP95":23955,"over16":101}
+VALORA_SEG {"mode":"liquid","segment":"near","offsets":[0.0,48.0],"pillY":[40.0,-3.999919999999996],"n":79,"rasterP50":48140,"rasterP95":129984,"uiP95":21966,"over16":79}
+VALORA_SEG {"mode":"liquid","segment":"far","offsets":[400.0,448.0],"pillY":[-360.0,-388.00008],"n":144,"rasterP50":20064,"rasterP95":46979,"uiP95":35357,"over16":93}
+VALORA_SEG finished

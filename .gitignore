@@ -6,8 +6,6 @@
 .pub-cache/
 .flutter-plugins
 .flutter-plugins-dependencies
-.dart_tool/package_config.json
-.dart_tool/version
 
 # Keep lockfile for reproducible Flutter app builds.
 !pubspec.lock
@@ -30,16 +28,11 @@ dist/
 
 # Android / Gradle
 .gradle/
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
 local.properties
 captures/
 
 # Android signing and secrets
 key.properties
-android/key.properties
 *.jks
 *.keystore
 *.p12
@@ -87,8 +80,12 @@ windows/flutter/ephemeral/
 # FVM local SDK cache
 .fvm/flutter_sdk
 
-# Local stray Flutter metadata copy; keep the canonical .metadata file only.
-metadata
+# Local duplicate of Flutter .metadata.
+/metadata
+
+# Local assistant plans and migration hooks.
+/.zcode/plans/
+/.github/modernize/java-upgrade/
 
 # Local AI handoff materials and manual doc backups are not public docs.
 docs/agent/

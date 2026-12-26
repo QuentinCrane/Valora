@@ -1,7 +1,6 @@
 plugins {
     id "com.android.application"
     id "dev.flutter.flutter-gradle-plugin"
-    id "org.jetbrains.kotlin.android"
 }
 
 def keystoreProperties = new Properties()
@@ -17,32 +16,44 @@ def releaseSigningConfigured = keystorePropertiesFile.exists()
         }
         && rootProject.file(keystoreProperties.getProperty("storeFile", "")).isFile()
 
+// The optional SharedView SDK requires API 26. Keep the standard build on 24.
+def sharedViewAar = providers.gradleProperty("sharedViewAar").orNull
+if (sharedViewAar != null) {
+    def aar = file(sharedViewAar)
+    if (!aar.isFile() || java.security.MessageDigest.getInstance("SHA-256")
+            .digest(aar.bytes).encodeHex().toString() !=
+            "7c0937ecde545a262619e5fa19d56a21b0ad3fd8013cbc4fe058c497808702bd") {
+        throw new GradleException("Expected the verified SharedView Kit 1.0.0.5 AAR")
+    }
+}
+
 android {
     namespace "com.valora.assets"
-    compileSdk flutter.compileSdkVersion
+    compileSdk 37
 
     defaultConfig {
         applicationId "com.valora.assets"
-        minSdk 24
+        minSdk (sharedViewAar == null ? 24 : 26)
         targetSdk flutter.targetSdkVersion
-        versionCode 83
-        versionName "0.80.3"
+        versionCode flutter.versionCode
+        versionName flutter.versionName
 
-        // Release APK size: publish an arm64 package by default instead of a universal APK.
-        // Flutter's --split-per-abi diagnostic build supplies its own ABI filters,
-        // so leave that mode to generate the comparison APKs for all supported ABIs.
-        if (!project.hasProperty("split-per-abi")) {
-            ndk {
-                abiFilters "arm64-v8a"
-            }
-        }
-
-        // The app ships Chinese and English resources, so strip unused transitive locales.
-        resConfigs "zh", "zh-rCN", "zh-rTW", "b+zh+Hans", "b+zh+Hant", "en"
     }
 
+    sourceSets {
+        main.java.srcDir(sharedViewAar == null ? "src/standard/java" : "src/sharedview/java")
+        if (sharedViewAar != null) {
+            debug.manifest.srcFile "src/sharedview/AndroidManifest.xml"
+            release.manifest.srcFile "src/sharedview/AndroidManifest.xml"
+            profile.manifest.srcFile "src/sharedview/AndroidManifest.xml"
+        }
+    }
 
-    packagingOptions {
+    androidResources {
+        localeFilters += ["zh", "zh-rCN", "zh-rTW", "b+zh+Hans", "b+zh+Hant", "en"]
+    }
+
+    packaging {
         // Compress native libraries inside the APK. This can noticeably reduce the
         // downloadable APK size for Flutter/ML apps at the cost of slightly more
         // install-time extraction work.
@@ -75,6 +86,13 @@ android {
 
     buildTypes {
         release {
+            // Limit release artifacts to arm64 while allowing debug builds to
+            // contain the native library selected for the current emulator.
+            if (!project.hasProperty("split-per-abi")) {
+                ndk {
+                    abiFilters "arm64-v8a"
+                }
+            }
             signingConfig releaseSigningConfigured
                     ? signingConfigs.release
                     : null
@@ -101,11 +119,15 @@ flutter {
 
 
 dependencies {
+    if (sharedViewAar != null) implementation files(sharedViewAar)
     testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20261213"
     implementation "com.google.android.material:material:1.14.0"
-    implementation "androidx.core:core:1.18.0"
-    implementation "androidx.activity:activity:1.13.0"
+    implementation "androidx.core:core:1.20.0"
+    implementation "androidx.activity:activity:1.13.1"
     implementation "androidx.work:work-runtime:2.12.0"
+    // HttpURLConnection does not support WebDAV's MKCOL method.
+    implementation "com.squareup.okhttp3:okhttp:5.5.1"
     implementation "com.google.mlkit:barcode-scanning:17.3.0"
     implementation "com.google.mlkit:text-recognition:16.0.1"
     implementation "com.google.mlkit:text-recognition-chinese:16.0.1"

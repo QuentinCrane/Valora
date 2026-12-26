@@ -45,6 +45,12 @@
     <string name="widget_snapshot_meta_format">%1$d 个心愿 · 点击查看资产时光机</string>
     <string name="widget_mini_daily_format">每日\n%1$s%2$s</string>
     <string name="notification_default_title">值谱提醒</string>
+    <string name="notification_bulk_title">%1$d 项提醒</string>
+    <string name="notification_bulk_more">还有 %1$d 项</string>
+    <string name="notification_bulk_back">返回</string>
+    <string name="notification_bulk_open_app">打开应用</string>
+    <string name="notification_bulk_loading">正在加载提醒</string>
+    <string name="notification_bulk_unavailable">无法获取提醒详情</string>
     <string name="notification_default_text">该回顾你的资产了</string>
     <string name="notification_channel_name">值谱资产提醒</string>
     <string name="notification_channel_desc">到期、资产体检与回顾提醒</string>
@@ -58,6 +64,8 @@
     <string name="archive_restore_read_failed">无法读取 ZIP 文件</string>
     <string name="archive_restore_no_json">ZIP 中找不到可还原的 JSON。已兼容 backup/valora_backup.json、backup/zhipu_backup.json 和常见 *_backup.json 命名，请确认选择的是值谱 / Valora 导出的完整资料包</string>
     <string name="archive_restore_read_ok">已读取完整资料包</string>
+    <string name="archive_restore_media_invalid">资料包中的图片缺失或无法确定对应关系，请使用完整资料包，或仅导入 JSON 恢复文字数据。</string>
+    <string name="sticker_label_subject">物体 %1$d</string>
     <string name="sticker_label_fallback">备用</string>
     <string name="sticker_label_extra_fallback">补充备用</string>
     <string name="sticker_label_conservative">保守</string>

@@ -42,7 +42,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | `0.80.3+83` |
+| 当前版本 | [`0.81.2+86` · 提醒、备份与性能优化](CHANGELOG.md#0812) |
 | 平台 | Android，Flutter 构建 |
 | 最低 Android 版本 | Android 7.0 / API 24 |
 | 数据策略 | 本地优先，云同步按需开启 |
@@ -134,7 +134,7 @@ Valora 采用本地优先设计。资产、心愿和绝大多数配置默认保�
 
 ### 环境要求
 
-- Flutter stable，Dart `>=3.3.0 <4.0.0`
+- Flutter 3.50.1 stable，Dart `>=3.13.0 <4.0.0`
 - JDK 17
 - Android SDK 或 Android Studio
 - 一台 Android 真机或模拟器

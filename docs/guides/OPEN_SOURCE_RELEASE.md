@@ -1,6 +1,6 @@
 # Valora 开源发布检查清单
 
-这份清单用于把当前项目整理成一个适合公开放到 GitHub 的仓库。当前版本为 `0.80.2+82`；旧版 `v0.80.0` 发布文案保留在 `docs/v80_github_release_notes.md`，仅作为历史记录。
+发布版本由 [pubspec.yaml](../../pubspec.yaml) 声明。历次发布内容见 [CHANGELOG.md](../../CHANGELOG.md)。
 
 ## 推荐仓库根目录
 
@@ -61,11 +61,7 @@ flutter build apk --debug --no-pub
 
 当前 `.gitignore` 已覆盖这些路径。用 Git 正常提交时它们不会进入仓库；如果通过网页手动上传文件，仍要自己避开。
 
-APK 安装包不提交到源码仓库。需要公开下载时，在 GitHub Releases 中上传附件，建议命名为：
-
-```text
-Valora-v0.80.2-android-arm64.apk
-```
+[发布工作流](../../.github/workflows/release-apk.yml)将完成签名校验的 `app-release.apk` 上传至 GitHub Releases。
 
 正式 Release 需要配置 `VALORA_RELEASE_KEYSTORE_BASE64`、`VALORA_RELEASE_STORE_PASSWORD`、`VALORA_RELEASE_KEY_PASSWORD`、`VALORA_RELEASE_KEY_ALIAS` 四个 Secrets。没有签名 Secrets 的发布 job 必须失败；本地 release 也不会回退到 debug 签名。
 
@@ -118,4 +114,4 @@ git push -u origin main
 - 是否继续使用 Apache License 2.0，还是改为 MIT / GPL-3.0 / 其他协议。
 - 是否公开历史报告和 AI 协作提示词。
 - 是否在发布前补充脱敏截图。
-- 是否为当前 `0.80.2+82` 创建 Git tag，并在 GitHub 页面确认 artifact attestation 可查询。
+- 确认 Git 标签与发布版本对应，并在 GitHub 页面检查构建证明。

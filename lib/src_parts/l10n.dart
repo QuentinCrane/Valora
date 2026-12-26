@@ -95,8 +95,8 @@ String tr(String key) {
       (localeKey == 'en'
           ? _englishFallbackForKey(key)
           : localeKey == 'zh_Hant'
-              ? _toTraditional(_fallbackZhForKey(key))
-              : _fallbackZhForKey(key));
+          ? _toTraditional(_fallbackZhForKey(key))
+          : _fallbackZhForKey(key));
 }
 
 String tl(String text) {
@@ -164,20 +164,19 @@ String _englishFallbackForKey(String key) {
     }
   }
   if (pieces.isEmpty) return 'Text';
-  return pieces.map((part) {
-    if (part.length <= 1) return part.toUpperCase();
-    return '${part[0].toUpperCase()}${part.substring(1)}';
-  }).join(' ');
+  return pieces
+      .map((part) {
+        if (part.length <= 1) return part.toUpperCase();
+        return '${part[0].toUpperCase()}${part.substring(1)}';
+      })
+      .join(' ');
 }
 
 List<String> _splitKeyToken(String segment) {
   final normalized = segment
-      .replaceAllMapped(
-          RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
-      .replaceAllMapped(
-          RegExp(r'([A-Za-z])([0-9])'), (m) => '${m[1]} ${m[2]}')
-      .replaceAllMapped(
-          RegExp(r'([0-9])([A-Za-z])'), (m) => '${m[1]} ${m[2]}')
+      .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+      .replaceAllMapped(RegExp(r'([A-Za-z])([0-9])'), (m) => '${m[1]} ${m[2]}')
+      .replaceAllMapped(RegExp(r'([0-9])([A-Za-z])'), (m) => '${m[1]} ${m[2]}')
       .replaceAll('_', ' ')
       .replaceAll('-', ' ');
   return normalized

@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.81.2
+
+Build 86 · 2026-12-26
+
+- 改进批量提醒、WebDAV 备份状态显示和归档恢复时的图片处理。
+- 优化资产搜索、排序、图标滚动和统计计算。
+
+## 0.81.1
+
+Build 85 · 2026-12-14
+
+- 资产可标为「送人」，停止计时、移出持有总额，不产生售出收入。自定义状态可选择继续计时、停用或转出，并支持搜索与筛选。
+- 打开主资产文件夹后，点按附加物品即可查看、编辑或更换图标，金额仍只计入主资产。
+- 底部 Dock 略微上移。首页金额提示采用玻璃效果，两秒后自动收起。
+
+## 0.81.0
+
+Build 84 · 2026-12-14 · [中文更新说明](docs/v081_release_notes.md)
+
+### Home and navigation
+
+- Search and filters open from their own buttons in frosted panels and return to the same buttons when dismissed.
+- Add-ons have individual icons and searchable names. A small arrow inside the parent opens a folder in the current card, list or sticker style. Choose a compact folder, a four-cell grid or a nine-cell grid per asset. Add-ons keep their existing cost inclusion settings and stay under their parent.
+- Reduced the height and bottom gap of the Dock, aligned the add button and kept both clear of the system gesture area.
+- Redesigned Settings with a searchable overview, grouped cards and consistent subpage navigation.
+- Matched Settings controls to the home screen with round icons, pill-shaped selectors, highlighted menu choices and theme-aware switches. The glass softness slider previews its percentage while dragging and commits on release.
+
+### Analytics
+
+- The overview highlights net cost, investment and recoveries, the next two expiries and the three highest daily costs among active assets. Open an asset to act on it or view the full list.
+- Moved historical charts and distributions to Trends and breakdowns. Checkups, lifecycle tools and snapshot comparisons are available under Asset review.
+
+### Asset entry and image editing
+
+- Grouped the cover, name, price and purchase date in one entry card. Goals, expiry reminders, add-ons, lifecycle status and notes expand on demand. Asset and wish editors share the same controls.
+- Added tap-to-zoom on detail covers and tuned shared-element motion with damped springs. An optional Android build can use SharedView Kit for cover zoom. The standard build uses Flutter transitions.
+- Reduced rebuilds and glass rendering work when the keyboard opens in creation and editing forms.
+- Reorganized cropping, automatic and manual cutout, brush correction, outline controls and preview. A light blue canvas makes white edges visible.
+- Aligned sticker previews and PNG output, guarded against transparent results and fixed rapid navigation that could leave a missing sticker after an icon change.
+- Updated Simplified Chinese, Traditional Chinese and English labels. Existing records without folder settings load with a four-cell layout.
+- Moved large pixel operations off the UI thread, corrected brush placement after zooming and prevented a second navigation pop when leaving during a save.
+
+### Maintenance
+
+- Removed the duplicate tutorial route, unused onboarding anchors, retired home widgets and redundant calculations. The active tutorial, data migration, restore and undo flows remain available.
+- Consolidated date parsing and streamlined the debug build scripts, user guide, technical guide and pull request checklist. The Windows script now returns from Flutter commands and runs every build step.
+
+Valora uses `liquid_glass_easy` for glass rendering, blur, refraction and rim highlights. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
 ## 0.80.3
 
 - Expanded Liquid Glass integration across the bottom navigation, add action, shared controls, sheets, tutorial panels, settings switches, and sliders, while retaining classic and reduced-motion paths.
